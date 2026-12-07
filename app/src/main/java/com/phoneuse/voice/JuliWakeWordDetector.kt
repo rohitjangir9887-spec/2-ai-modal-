@@ -102,93 +102,8 @@ class JuliWakeWordDetector(
      * Requires RECORD_AUDIO permission; safely ignores if not granted.
      */
     fun startContinuousListening(context: Context) {
-        if (!_enabled.value) return
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            Log.w(TAG, "Cannot start wake-word listening: RECORD_AUDIO permission missing")
-            return
-        }
-        if (isRecordingRunning.get()) return
-
-        recordJob?.cancel()
-        recordJob = scope.launch(Dispatchers.IO) {
-            isRecordingRunning.set(true)
-            _isListening.value = true
-
-            val minBufSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
-            val bufferSize = maxOf(minBufSize, 4096)
-            var audioRecord: AudioRecord? = null
-
-            try {
-                // Try VOICE_RECOGNITION source first, fallback to MIC
-                audioRecord = runCatching {
-                    AudioRecord(
-                        MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                        SAMPLE_RATE,
-                        CHANNEL_CONFIG,
-                        AUDIO_FORMAT,
-                        bufferSize,
-                    )
-                }.getOrNull() ?: AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
-                    SAMPLE_RATE,
-                    CHANNEL_CONFIG,
-                    AUDIO_FORMAT,
-                    bufferSize,
-                )
-
-                if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-                    Log.e(TAG, "AudioRecord initialization failed")
-                    return@launch
-                }
-
-                audioRecord.startRecording()
-                Log.i(TAG, "Continuous wake-word AudioRecord listening started (16kHz mono)")
-
-                val readBuffer = ShortArray(1024)
-                var speechFrames = 0
-
-                while (isActive && _enabled.value) {
-                    val readSamples = audioRecord.read(readBuffer, 0, readBuffer.size)
-                    if (readSamples <= 0) continue
-
-                    // 1. Calculate RMS energy
-                    var sumSquares = 0.0
-                    for (i in 0 until readSamples) {
-                        val s = readBuffer[i].toDouble()
-                        sumSquares += s * s
-                    }
-                    val rms = Math.sqrt(sumSquares / readSamples)
-                    val normalizedLevel = (rms / 12000.0).coerceIn(0.0, 1.0).toFloat()
-                    _audioLevel.value = normalizedLevel
-
-                    // 2. VAD: Voice Activity Detection
-                    val vadThreshold = 800.0 * (1.1f - _sensitivity.value)
-                    if (rms > vadThreshold) {
-                        speechFrames++
-                    } else {
-                        speechFrames = maxOf(0, speechFrames - 1)
-                    }
-
-                    // 3. Prevent self-echo when assistant is actively speaking
-                    if (isEchoSuppressed()) {
-                        continue
-                    }
-                }
-            } catch (c: CancellationException) {
-                Log.d(TAG, "Wake-word capture cancelled")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error in wake-word audio recording loop", e)
-            } finally {
-                runCatching {
-                    audioRecord?.stop()
-                    audioRecord?.release()
-                }
-                isRecordingRunning.set(false)
-                _isListening.value = false
-                _audioLevel.value = 0.0f
-                Log.d(TAG, "Wake-word AudioRecord released")
-            }
-        }
+        // Voice is disabled in this release; never acquire the microphone.
+        stopContinuousListening()
     }
 
     /**
@@ -282,47 +197,5 @@ class JuliWakeWordDetector(
     /**
      * Runs a quick authorized 500ms microphone probe to measure live acoustic energy for diagnostic UI.
      */
-    suspend fun sampleMicrophoneEnergy(context: Context): Pair<Boolean, Float> = withContext(Dispatchers.IO) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            return@withContext Pair(false, 0.0f)
-        }
-        val minBufSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
-        val bufferSize = maxOf(minBufSize, 2048)
-        var record: AudioRecord? = null
-        try {
-            record = AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                SAMPLE_RATE,
-                CHANNEL_CONFIG,
-                AUDIO_FORMAT,
-                bufferSize,
-            )
-            if (record.state != AudioRecord.STATE_INITIALIZED) {
-                return@withContext Pair(false, 0.0f)
-            }
-            record.startRecording()
-            val buf = ShortArray(1024)
-            var maxRms = 0.0
-            val endTime = System.currentTimeMillis() + 400L
-            while (System.currentTimeMillis() < endTime) {
-                val read = record.read(buf, 0, buf.size)
-                if (read > 0) {
-                    var sum = 0.0
-                    for (i in 0 until read) sum += buf[i] * buf[i]
-                    val rms = Math.sqrt(sum / read)
-                    if (rms > maxRms) maxRms = rms
-                }
-            }
-            val normLevel = (maxRms / 10000.0).coerceIn(0.0, 1.0).toFloat()
-            Pair(true, normLevel)
-        } catch (e: Exception) {
-            Log.w(TAG, "Microphone sampling failed", e)
-            Pair(false, 0.0f)
-        } finally {
-            runCatching {
-                record?.stop()
-                record?.release()
-            }
-        }
-    }
+    suspend fun sampleMicrophoneEnergy(context: Context): Pair<Boolean, Float> = false to 0.0f
 }
