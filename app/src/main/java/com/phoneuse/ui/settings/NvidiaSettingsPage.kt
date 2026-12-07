@@ -118,7 +118,7 @@ fun NvidiaSettingsPage(
         ) {
             IconBtn(PuIcons.Back, tr("Back", "뒤로"), onBack, modifier = Modifier.testTag("nvidia_settings_back"))
             Text(
-                tr("NVIDIA Multi-Agent & Voice", "NVIDIA 멀티 에이전트 · 음성"),
+                tr("NVIDIA Multi-Agent", "NVIDIA 멀티 에이전트 · 음성"),
                 Modifier.weight(1f),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -250,58 +250,6 @@ fun NvidiaSettingsPage(
                             fontSize = 13,
                         )
                     }
-                }
-            }
-
-            NvidiaSection(tr("Live voice and speech", "실시간 음성 및 TTS"))
-            NvidiaGroup {
-                NvidiaSwitchRow(
-                    title = tr("Continuous live voice mode", "연속 음성 대화 모드"),
-                    sub = tr("Automatically resumes listening after replies finish", "답변이 끝나면 자동으로 다시 듣기 시작"),
-                    checked = continuousVoice,
-                    first = true,
-                    tag = "nvidia_continuous_voice",
-                ) { v -> scope.launch { settings.setNvidiaContinuousVoice(v) } }
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NvidiaDivider()
-                    Text(tr("Voice speed", "음성 속도"), fontSize = 14.sp, color = c.text)
-                    Segmented(
-                        listOf(0.85f to "0.85x", 1.0f to "1.0x", 1.25f to "1.25x"),
-                        ttsSpeed,
-                        { v -> scope.launch { settings.setNvidiaTtsSpeed(v) } },
-                    )
-                    Text(tr("Voice style", "음성 톤"), fontSize = 14.sp, color = c.text)
-                    Segmented(
-                        listOf(
-                            NvidiaVoiceGender.NEUTRAL to tr("Neutral", "기본"),
-                            NvidiaVoiceGender.FEMALE to tr("Female", "여성"),
-                            NvidiaVoiceGender.MALE to tr("Male", "남성"),
-                        ),
-                        voiceGender,
-                        { v -> scope.launch { settings.setNvidiaVoiceGender(v) } },
-                    )
-                    Text(
-                        tr("Optional NVIDIA Parakeet ASR & Magpie TTS URLs (leave empty for Android STT/TTS)", "선택 사항: NVIDIA Parakeet ASR 및 Magpie TTS 주소 (비우면 Android 기본 음성 사용)"),
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        color = c.textSub,
-                    )
-                    EndpointField(parakeetDraft, { parakeetDraft = it; endpointsSaved = false }, "Parakeet ASR URL (https://…)")
-                    EndpointField(magpieDraft, { magpieDraft = it; endpointsSaved = false }, "Magpie TTS URL (https://…)")
-                    PuButton(
-                        if (endpointsSaved) tr("Saved", "저장됨") else tr("Save speech endpoints", "음성 엔드포인트 저장"),
-                        {
-                            scope.launch {
-                                settings.setNvidiaSpeechEndpoints(parakeetDraft, magpieDraft)
-                                endpointsSaved = true
-                            }
-                        },
-                        Modifier.fillMaxWidth().testTag("nvidia_save_speech_endpoints"),
-                        kind = ButtonKind.OUTLINE,
-                        height = 40.dp,
-                        radius = 12.dp,
-                        fontSize = 13,
-                    )
                 }
             }
 

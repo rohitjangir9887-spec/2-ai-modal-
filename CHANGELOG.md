@@ -6,6 +6,12 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 - In a batch, the step right after a two-finger rotation or swipe checks screen capture again even when the screen looks unchanged, and a two-finger gesture makes one capture check before it starts instead of two.
 
+## [0.0.16]
+
+- Disable voice entry points, microphone permission and automatic speech playback.
+- Default new installations to Fast screen control; remove chat follow-scroll animation.
+- Add screen-action guidance and synthetic evaluation scenarios; confirmation policies remain intact.
+
 ## [0.0.15] - 2026-11-24
 
 - **Phase 10 Complete Live Task Dashboard**: Supported all canonical task lifecycle states (`PENDING`, `QUEUED`, `RUNNING`, `WAITING_FOR_USER`, `WAITING_CONFIRM`, `PAUSED`, `RETRYING`, `BLOCKED`, `SUCCEEDED`, `COMPLETED`, `INTERRUPTED`, `FAILED`, `CANCELLED`) across `TaskRunStatus`, `TaskCheckpointStore`, and SQLite persistence.

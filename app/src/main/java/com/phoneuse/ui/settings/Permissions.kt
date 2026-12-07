@@ -29,7 +29,7 @@ data class PermissionStatus(
 
 /** The permission checklist of the settings screen: what is granted, and where to grant it. */
 object Permissions {
-    fun check(context: Context): List<PermissionStatus> = PermissionKey.entries.map { status(context, it) }
+    fun check(context: Context): List<PermissionStatus> = PermissionKey.entries.filterNot { it == PermissionKey.MICROPHONE || it == PermissionKey.ASSISTANT }.map { status(context, it) }
 
     fun status(context: Context, key: PermissionKey): PermissionStatus = when (key) {
         PermissionKey.ACCESSIBILITY -> PermissionStatus(

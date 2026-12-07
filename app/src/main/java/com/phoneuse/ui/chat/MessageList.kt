@@ -170,7 +170,6 @@ private fun AnswerText(text: String) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
-    val speaking by ReadAloud.speaking.collectAsState()
     Box(Modifier.fillMaxWidth()) {
         MarkdownText(
             text,
@@ -180,7 +179,7 @@ private fun AnswerText(text: String) {
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                    onLongClickLabel = tr("Copy or read aloud", "복사 또는 소리 내어 읽기"),
+                    onLongClickLabel = tr("Copy", "복사 또는 소리 내어 읽기"),
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         menu = true
@@ -191,10 +190,6 @@ private fun AnswerText(text: String) {
             DropdownMenuItem(text = { Text(tr("Copy", "복사"), color = c.text) }, onClick = {
                 menu = false
                 copyToClipboard(context, NotifyText.plain(text).ifBlank { text })
-            })
-            DropdownMenuItem(text = { Text(if (speaking) tr("Stop reading", "읽기 멈추기") else tr("Read aloud", "소리 내어 읽기"), color = c.text) }, onClick = {
-                menu = false
-                if (speaking) ReadAloud.stop() else ReadAloud.speak(context, text, AppGraph.voiceLanguage.value?.tag)
             })
         }
     }

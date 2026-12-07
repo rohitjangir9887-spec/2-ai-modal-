@@ -262,42 +262,6 @@ fun SettingsScreen(
         ) {
             AccountCard(settings, http, account, scope = scope, onAccountChanged = onAccountChanged, onOpenUsage = onOpenUsage, onOpenNvidia = { nvidiaOpen = true })
 
-            Section(tr("JULI AI Voice Assistant", "줄리 AI 음성 어시스턴트"))
-            Group {
-                SubRow(
-                    tr("Juli AI & “Hey Juli” setup", "줄리 AI 음성 비서 및 ‘Hey Juli’ 설정"),
-                    tr("Continuous speech, offline wake word, voice personas & permissions", "연속 음성 대화 · 오프라인 호출어 · 음성 페르소나 · 마이크 권한"),
-                    onClick = { juliVoiceOpen = true },
-                    first = true,
-                )
-                SwitchRow(
-                    tr("“Hey Juli” wake word", "‘Hey Juli’ 호출어 감지"),
-                    tr("Wake assistant hands-free with 'Hey Juli' or 'हे जूली'", "‘Hey Juli’ 또는 ‘हे जूली’ 음성으로 바로 깨워요"),
-                    juliWakeWord,
-                ) { v -> scope.launch { settings.setJuliWakeWord(v) } }
-                SwitchRow(
-                    tr("Continuous conversation", "연속 음성 대화"),
-                    tr("Automatically listens again after Juli speaks", "줄리가 답변을 마치면 자동으로 다시 경청해요"),
-                    continuousVoice,
-                ) { v -> scope.launch { settings.setNvidiaContinuousVoice(v) } }
-                ValueRow(
-                    tr("Microphone permission", "마이크 권한"),
-                    if (permissions.firstOrNull { it.key == PermissionKey.MICROPHONE }?.granted == true) tr("Allowed (Active)", "허용됨") else tr("Action Required (Tap to allow)", "권한 필요 (탭하여 허용)"),
-                    onClick = { juliVoiceOpen = true },
-                    dot = if (permissions.firstOrNull { it.key == PermissionKey.MICROPHONE }?.granted == true) c.success else c.accentText,
-                )
-                ValueRow(
-                    tr("Voice persona", "음성 비서 목소리"),
-                    label(JULI_VOICE_LABELS, juliVoicePersona),
-                    onClick = { choice = Choice.JULI_VOICE },
-                )
-                SwitchRow(
-                    tr("Read answers aloud", "답 소리 내어 읽기"),
-                    tr("Reads the answer when a task finishes", "작업이 끝나면 답을 읽어 줘요"),
-                    readAloud,
-                ) { v -> scope.launch { settings.setReadAloud(v) } }
-            }
-
             Section("AI")
             Group {
                 // An OpenAI-compatible server has no default to follow: until one is picked there is nothing to show.
@@ -310,7 +274,7 @@ fun SettingsScreen(
                 if (account.mode == AuthMode.NVIDIA) {
                     SubRow(
                         tr("NVIDIA multi-agent & pointer", "NVIDIA 멀티 에이전트 · 포인터"),
-                        tr("Specialist roles, failover, touch pointer & live voice", "역할 배정 · 페일오버 · 포인터 · 실시간 음성"),
+                        tr("Specialist roles, failover & touch pointer", "역할 배정 · 페일오버 · 포인터 · 실시간 음성"),
                         onClick = { nvidiaOpen = true },
                     )
                 }

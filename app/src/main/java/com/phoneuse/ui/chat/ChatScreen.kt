@@ -1,7 +1,6 @@
 package com.phoneuse.ui.chat
 
 import com.phoneuse.i18n.tr
-import com.phoneuse.ui.voice.LiveVoiceOverlay
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -135,7 +134,6 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val store = remember { AttachmentStore(context) }
     var attachOpen by paneState::attachOpen
-    var liveVoiceOpen by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     var focusRequest by remember { mutableStateOf(0) }
     LaunchedEffect(focusRequest) {
@@ -150,7 +148,7 @@ fun ChatScreen(
     val followKey = Triple(current, messages.lastOrNull()?.id, live)
     val reveal = paneState.reveal
     LaunchedEffect(followKey, reveal) {
-        if (paneState.follow.shouldFollow(followKey) && !home) listState.animateScrollToItem(0)
+        if (paneState.follow.shouldFollow(followKey) && !home) listState.scrollToItem(0)
         // Opened from a result notification: once that conversation's answer is here, show it from its start.
         val newest = messages.lastOrNull()
         if (reveal != null && reveal == current && !live && newest?.conversationId == reveal && newest.role == MessageRole.ASSISTANT) {
@@ -301,23 +299,16 @@ fun ChatScreen(
                 },
                 // Stop and steering belong to the run shown here; another conversation's run has the banner.
                 running = runningHere,
-                showMic = card !is ChatCard.Confirm,
+                showMic = false,
                 onSend = { submit() },
                 onStop = { vm.stop() },
                 focusRequester = focus,
                 attachOpen = attachOpen,
                 onAttach = { attachOpen = !attachOpen },
                 hasAttachments = pending.isNotEmpty(),
-                onOpenLiveVoice = { liveVoiceOpen = true },
             )
         }
 
-        if (liveVoiceOpen) {
-            LiveVoiceOverlay(
-                conversationId = current,
-                onDismiss = { liveVoiceOpen = false },
-            )
-        }
     }
 }
 

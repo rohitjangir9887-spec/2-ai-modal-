@@ -207,17 +207,6 @@ fun FlexScreen(
                             )
                         }
                     }
-                } else {
-                    // The same in-app voice input as the chat composer: the circle listens in place.
-                    val voice = rememberVoiceInput(onVoice)
-                    VoiceOrb(voice.state, voice::toggle)
-                    VoiceCaption(
-                        voice.state,
-                        idleTitle = tr("Tap to speak", "눌러서 말하기"),
-                        idleHint = tr("e.g. “Subway only, no buses”", "예: “버스 말고 지하철만”"),
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (voice.state.active) IconBtn(PuIcons.Close, tr("Cancel voice input", "음성 입력 취소"), voice::cancel, tint = c.textSub)
                 }
             }
         }

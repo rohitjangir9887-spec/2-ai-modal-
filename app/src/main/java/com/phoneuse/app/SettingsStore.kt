@@ -178,7 +178,7 @@ class SettingsStore internal constructor(
     val understandNotifications: Flow<Boolean> = store.data.map { it[UNDERSTAND_NOTIFICATIONS] ?: true }
 
     val assistAction: Flow<AssistAction> = store.data.map { prefs -> enumOf(prefs[ASSIST_ACTION], AssistAction.SUGGEST) }
-    val controlSpeed: Flow<ControlSpeed> = store.data.map { prefs -> enumOf(prefs[CONTROL_SPEED], ControlSpeed.NORMAL) }
+    val controlSpeed: Flow<ControlSpeed> = store.data.map { prefs -> enumOf(prefs[CONTROL_SPEED], ControlSpeed.FAST) }
 
     /** Settings "오늘 요약 받기": minute of the day for the daily digest notification; -1 = off. */
     val summaryMinute: Flow<Int> = store.data.map { prefs -> prefs[SUMMARY_MINUTE]?.takeIf { it in -1 until DAY_MINUTES } ?: DEFAULT_SUMMARY_MINUTE }
@@ -196,7 +196,7 @@ class SettingsStore internal constructor(
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
 
     /** Settings "답 소리 내어 읽기": replies are read aloud when a run ends; off by default. */
-    val readAloud: Flow<Boolean> = store.data.map { it[READ_ALOUD] ?: false }
+    val readAloud: Flow<Boolean> = store.data.map { false }
     val screenContent: Flow<ScreenContent> = store.data.map { prefs -> enumOf(prefs[SCREEN_CONTENT], ScreenContent.ALL) }
 
     val nvidiaAutoOrchestration: Flow<Boolean> = store.data.map { it[NV_AUTO_ORCH] ?: true }
@@ -206,8 +206,8 @@ class SettingsStore internal constructor(
     val nvidiaPointerLabels: Flow<Boolean> = store.data.map { it[NV_POINTER_LABELS] ?: true }
     val nvidiaRequestTimeoutSec: Flow<Int> = store.data.map { (it[NV_TIMEOUT_SEC] ?: 60).coerceIn(15, 180) }
     val nvidiaMaxRetries: Flow<Int> = store.data.map { (it[NV_MAX_RETRIES] ?: 2).coerceIn(0, 5) }
-    val nvidiaContinuousVoice: Flow<Boolean> = store.data.map { it[NV_VOICE_CONTINUOUS] ?: false }
-    val juliWakeWordOn: Flow<Boolean> = store.data.map { it[JULI_WAKE_WORD] ?: false }
+    val nvidiaContinuousVoice: Flow<Boolean> = store.data.map { false }
+    val juliWakeWordOn: Flow<Boolean> = store.data.map { false }
     val juliWakeWordSensitivity: Flow<Float> = store.data.map { (it[JULI_WAKE_SENS] ?: 70) / 100f }
     val juliVoicePersona: Flow<String> = store.data.map { it[JULI_VOICE_PERSONA] ?: "JULI_FEMALE" }
     val juliTone: Flow<String> = store.data.map { it[JULI_TONE] ?: "POLITE" }
