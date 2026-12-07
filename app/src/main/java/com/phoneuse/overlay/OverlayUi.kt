@@ -271,7 +271,10 @@ fun DockContent(
                 StatusHeader(
                     state = state,
                     panelState = panelState,
-                    onToggleMinimized = { panelState = panelState.toggleMinimized() },
+                    onToggleMinimized = {
+                        panelState = panelState.toggleMinimized()
+                        if (panelState.minimized && !state.paused && state.phase != AgentPhase.IDLE) onPauseToggle()
+                    },
                     onToggleLogsVisible = { panelState = panelState.toggleLogsVisible() },
                     onToggleLogsExpanded = { panelState = panelState.toggleLogsExpanded() },
                     onPauseToggle = onPauseToggle,

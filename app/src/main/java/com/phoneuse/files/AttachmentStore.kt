@@ -105,6 +105,7 @@ class AttachmentStore(context: Context) {
         try {
             when {
                 mime == "application/pdf" || name.endsWith(".pdf", ignoreCase = true) -> pdf(uri, name)
+                name.endsWith(".zip", ignoreCase = true) || mime in setOf("application/zip", "application/x-zip-compressed") -> zip(uri, name)
                 isText(mime, name) -> text(uri, name)
                 else -> Result.Refused(UNSUPPORTED)
             }
@@ -177,6 +178,31 @@ class AttachmentStore(context: Context) {
         }
         if (pages.isEmpty()) return Result.Refused(tr("This PDF is empty", "빈 PDF예요"))
         return Result.Added(pages, if (total > PDF_PAGES) tr("Attached only the first $PDF_PAGES pages of the PDF", "PDF는 앞 ${PDF_PAGES}쪽만 붙였어요") else null)
+    }
+
+    private fun zip(uri: Uri, name: String): Result {
+        val tmp = File.createTempFile("archive-", ".zip", context.cacheDir)
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: return Result.Refused(UNREADABLE)
+            input.use { source ->
+                tmp.outputStream().use { out ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val n = source.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        if (total > 16L * 1024 * 1024) return Result.Refused("ZIP exceeds 16 MB")
+                        out.write(buffer, 0, n)
+                    }
+                }
+            }
+            val preview = ZipPreview.read(tmp, Attachment.MAX_TEXT_CHARS)
+            return Result.Added(listOf(Attachment.text(name, preview)),
+                "ZIP attached as a bounded text preview; binary files are not extracted or executed.")
+        } finally {
+            tmp.delete()
+        }
     }
 
     private fun text(uri: Uri, name: String): Result {
@@ -256,7 +282,7 @@ class AttachmentStore(context: Context) {
         const val PDF_PAGES = 3
         val USE_SIDE_BUTTON get() = tr("Use the side button sheet for the screen you just saw", "방금 본 화면은 측면 버튼 시트에서 쓰세요")
         val NEED_SERVICE get() = tr("Turn on the accessibility service to use the last screen", "방금 화면을 쓰려면 접근성 서비스를 켜 주세요")
-        val UNSUPPORTED get() = tr("Only text or PDF files can be attached", "텍스트나 PDF 파일만 붙일 수 있어요")
+        val UNSUPPORTED get() = tr("Only text, PDF or ZIP files can be attached", "텍스트나 PDF 파일만 붙일 수 있어요")
         val UNREADABLE get() = tr("The text in this file can't be read", "글자를 읽을 수 없는 파일이에요")
 
         private val TEXT_TYPES = setOf(

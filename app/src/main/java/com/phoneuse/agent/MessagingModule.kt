@@ -36,6 +36,8 @@ internal class MessagingModule(
 
     /** Labels whose permission card this run already showed; a second call does not add another. */
     private val asked = HashSet<String>()
+    // A recipient/body combination is attempted only once per run, even if the model retries.
+    private val attemptedSms = HashSet<Pair<String, String>>()
 
     override suspend fun run(name: String, args: JsonObject, context: ToolContext): ToolResult {
         if (name !in offered) return fail("$name is not available")
@@ -55,9 +57,17 @@ internal class MessagingModule(
                 "send_sms" -> {
                     val to = args.requireStr("to")
                     val body = args.requireStr("body")
-                    a.sms!!.send(to, body) { who, summary ->
-                        listOfNotNull(who.number, who.name, who.asked).any { userFixed(it, body) } || gate.confirm(RiskCategory.SEND, summary)
+                    var duplicate = false
+                    val result = a.sms!!.send(to, body) { who, summary ->
+                        if (!attemptedSms.add(who.number to body.trim())) {
+                            duplicate = true
+                            false
+                        } else {
+                            listOfNotNull(who.number, who.name, who.asked).any { userFixed(it, body) } || gate.confirm(RiskCategory.SEND, summary)
+                        }
                     }
+                    if (duplicate) MessagingReply.Failed("This exact SMS was already attempted in this task. Do not resend or ask again; report the earlier result.")
+                    else result
                 }
                 else -> return fail("unknown tool $name")
             }

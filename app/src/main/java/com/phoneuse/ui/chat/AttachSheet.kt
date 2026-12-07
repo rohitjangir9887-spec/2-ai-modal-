@@ -222,7 +222,7 @@ private fun <I, O> rememberAttachmentPicker(
 private val FULL get() = tr("You can attach up to ${Attachment.MAX_PER_MESSAGE} at a time", "한 번에 ${Attachment.MAX_PER_MESSAGE}개까지 붙일 수 있어요")
 
 private val DOCUMENT_TYPES = arrayOf(
-    "text/*", "application/pdf", "application/json", "application/xml", "application/octet-stream",
+    "text/*", "application/pdf", "application/json", "application/xml", "application/octet-stream", "application/zip", "application/x-zip-compressed",
 )
 
 /** The ChatPhoto board's sheet above the composer: 카메라 / 앨범 / 방금 화면 / 파일. */
@@ -241,7 +241,7 @@ fun AttachSheet(actions: AttachActions, modifier: Modifier = Modifier) {
         AttachTile(PuIcons.Camera, tr("Camera", "카메라"), actions.camera, Modifier.weight(1f))
         AttachTile(PuIcons.Photo, tr("Album", "앨범"), actions.album, Modifier.weight(1f))
         AttachTile(PuIcons.Screen, tr("Last screen", "방금 화면"), actions.screen, Modifier.weight(1f))
-        AttachTile(PuIcons.File, tr("File", "파일"), actions.file, Modifier.weight(1f))
+        AttachTile(PuIcons.File, tr("File / ZIP", "파일 / ZIP"), actions.file, Modifier.weight(1f))
     }
 }
 

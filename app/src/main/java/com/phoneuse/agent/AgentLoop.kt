@@ -140,7 +140,7 @@ class AgentLoop(
     /** Jitter for retry waits (tests pass a seeded one). */
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
     /** Suspends while the run is paused by the user before beginning the next step. */
-    private val awaitIfPaused: (suspend () -> Unit)? = null,
+    private val awaitIfPaused: (suspend () -> Boolean)? = null,
 ) {
     private val helper = helperModel?.let { Helper(it, executor) }
 
@@ -302,7 +302,12 @@ class AgentLoop(
         var watch: ScreenWatch? = null
         var overflowRetried = false
         while (true) {
-            awaitIfPaused?.invoke()
+            if (awaitIfPaused?.invoke() == true && deviceUsed) {
+                val fresh = executor.observe(includeScreenshot = false)
+                current = fresh.screen
+                addOutput(InputItem.UserText("User resumed after manual phone use. Replan from this fresh screen:\n" + fresh.output), fresh.screen)
+                watch = null
+            }
             addSteering(input)
             if (step >= maxSteps) throw Fail(tr("Step limit exceeded", "단계 한도 초과"))
             step++
@@ -414,7 +419,14 @@ class AgentLoop(
             }
             val runs = runnable(turn.calls)
             var ended = false
+            var resumedDuringTurn = false
             for (call in turn.calls) {
+                if (awaitIfPaused?.invoke() == true) resumedDuringTurn = true
+                if (resumedDuringTurn) {
+                    input += call
+                    addOutput(InputItem.FunctionOutput(call.callId, "NOT RUN: user paused and resumed; inspect current screen before replanning."), null)
+                    continue
+                }
                 // Parallel calls exist so a plan update or data lookups can ride along with the action; any other
                 // screen action after the first is sent back unrun, since it was chosen on a screen that is gone.
                 // After a finish that the user's new instruction overrode, the rest of the turn is not run either.
@@ -525,6 +537,11 @@ class AgentLoop(
                     emit(AgentEvent.Finished(result.finishedSummary, stayHonoured))
                     return
                 }
+            }
+            if (resumedDuringTurn && deviceUsed) {
+                val fresh = executor.observe(includeScreenshot = false)
+                current = fresh.screen
+                addOutput(InputItem.UserText("Fresh screen after manual control:\n" + fresh.output), fresh.screen)
             }
             watch = executor.takeWatch()
             reportTimings()

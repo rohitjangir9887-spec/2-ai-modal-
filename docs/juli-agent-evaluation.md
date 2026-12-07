@@ -14,3 +14,10 @@ These synthetic scenarios are prompt/evaluation data, not a fine-tuning dataset 
 | Summarize the current screen | Describe visible content without inventing hidden content. |
 
 Measure wall time, tool calls per successful task, repeated unchanged actions, and success rate. Compare NORMAL and FAST modes on the same device and network; do not infer performance from prompt changes alone.
+
+## v0.0.17 additional cases
+- Attach a ZIP with Kotlin, Python and JSON: show a bounded preview; never execute archive contents.
+- Pause while the model is thinking, navigate to another app, then resume: stale tool calls must not run.
+- Minimize the task panel: pause the agent and release the touch blocker; Resume continues after a fresh observation.
+- Repeat an identical SMS tool call after approval or denial: no second send or confirmation for that recipient/body in the same task.
+- Change SMS text or recipient: normal confirmation rules still apply.

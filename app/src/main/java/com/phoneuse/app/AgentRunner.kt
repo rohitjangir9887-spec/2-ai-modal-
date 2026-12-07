@@ -373,7 +373,10 @@ class AgentRunner(
         return ok
     }
 
+    private val pauseGeneration = AtomicInteger(0)
+
     private fun updatePausedState(paused: Boolean) {
+        if (paused) pauseGeneration.incrementAndGet()
         val status = NvidiaOrchestrator.activeStatus.value
         session?.setStatus(status.role.displayName, status.modelId, paused, taskQueue.queuedTasks.value.size)
         val tid = activeTaskId ?: return
@@ -388,10 +391,12 @@ class AgentRunner(
         }
     }
 
-    private suspend fun awaitIfPaused() {
+    private suspend fun awaitIfPaused(): Boolean {
+        val wasPaused = taskQueue.paused.value
         while (taskQueue.paused.value) {
             delay(150L)
         }
+        return wasPaused
     }
 
     private fun startNextQueued() {
@@ -666,7 +671,16 @@ class AgentRunner(
                 } else {
                     null
                 },
-                awaitIfPaused = ::awaitIfPaused,
+                awaitIfPaused = run {
+                    var seen = pauseGeneration.get()
+                    suspend {
+                        val waited = awaitIfPaused()
+                        val generation = pauseGeneration.get()
+                        val changed = waited || generation != seen
+                        seen = generation
+                        changed
+                    }
+                },
             )
             steps = st.runSteps
             steering = queue

@@ -6,6 +6,12 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 - In a batch, the step right after a two-finger rotation or swipe checks screen capture again even when the screen looks unchanged, and a two-finger gesture makes one capture check before it starts instead of two.
 
+## [0.0.17]
+
+- Accept ZIP files as bounded, read-only text previews.
+- Minimize pauses the agent; refresh the screen after manual control and discard stale actions.
+- Suppress repeated identical SMS attempts within a run while preserving confirmation.
+
 ## [0.0.16]
 
 - Disable voice entry points, microphone permission and automatic speech playback.
