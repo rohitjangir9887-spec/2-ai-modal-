@@ -34,4 +34,12 @@ class ActionStallGuardTest {
         assertEquals(ActionStallGuard.Decision.REPLAN, g.check("send_sms", args, 10))
         assertEquals(ActionStallGuard.Decision.STOP, g.check("send_sms", args, 10))
     }
+    @Test fun declinedSendIsNotMistakenForExecutedSend() {
+        val g = ActionStallGuard()
+        g.recordDeclinedSend("same-draft", 10)
+        org.junit.Assert.assertTrue(g.isDeclinedSend("same-draft", 10))
+        org.junit.Assert.assertFalse(g.isDeclinedSend("changed-draft", 10))
+        org.junit.Assert.assertFalse(g.isDeclinedSend("same-draft", 11))
+        org.junit.Assert.assertFalse(g.isDuplicateSend("same-draft", 10))
+    }
 }

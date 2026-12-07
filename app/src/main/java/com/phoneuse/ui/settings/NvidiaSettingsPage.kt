@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.app.AppGraph
 import com.phoneuse.app.NvidiaOrchestrator
-import com.phoneuse.app.NvidiaVoiceGender
 import com.phoneuse.app.SettingsStore
 import com.phoneuse.i18n.tr
 import com.phoneuse.model.AgentRole
@@ -86,11 +85,6 @@ fun NvidiaSettingsPage(
     val streamingEnabled by settings.nvidiaStreamingEnabled.collectAsState(true)
     val pointerEnabled by settings.nvidiaPointerEnabled.collectAsState(true)
     val pointerLabels by settings.nvidiaPointerLabels.collectAsState(true)
-    val continuousVoice by settings.nvidiaContinuousVoice.collectAsState(false)
-    val ttsSpeed by settings.nvidiaTtsSpeed.collectAsState(1.0f)
-    val voiceGender by settings.nvidiaVoiceGender.collectAsState(NvidiaVoiceGender.NEUTRAL)
-    val parakeetUrl by settings.nvidiaParakeetEndpoint.collectAsState("")
-    val magpieUrl by settings.nvidiaMagpieEndpoint.collectAsState("")
     val timeoutSec by settings.nvidiaRequestTimeoutSec.collectAsState(45)
     val maxRetries by settings.nvidiaMaxRetries.collectAsState(2)
     val roleOverrides by settings.nvidiaRoleOverrides.collectAsState(emptyMap())
@@ -102,9 +96,6 @@ fun NvidiaSettingsPage(
     val logs by AppGraph.taskLogs.entries.collectAsState()
 
     var editingRole by remember { mutableStateOf<AgentRole?>(null) }
-    var parakeetDraft by remember(parakeetUrl) { mutableStateOf(parakeetUrl) }
-    var magpieDraft by remember(magpieUrl) { mutableStateOf(magpieUrl) }
-    var endpointsSaved by remember { mutableStateOf(false) }
 
     Column(
         modifier
@@ -118,7 +109,7 @@ fun NvidiaSettingsPage(
         ) {
             IconBtn(PuIcons.Back, tr("Back", "뒤로"), onBack, modifier = Modifier.testTag("nvidia_settings_back"))
             Text(
-                tr("NVIDIA Multi-Agent", "NVIDIA 멀티 에이전트 · 음성"),
+                tr("NVIDIA Multi-Agent", "NVIDIA 멀티 에이전트"),
                 Modifier.weight(1f),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,

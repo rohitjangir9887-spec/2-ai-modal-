@@ -55,12 +55,7 @@ import com.phoneuse.ui.cards.LocalMovedCardButtons
 import com.phoneuse.ui.cards.LocalCardStage
 import com.phoneuse.ui.cards.ResultCard
 import com.phoneuse.ui.chat.AgentDot
-import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
-import com.phoneuse.ui.theme.IconBtn
-import com.phoneuse.ui.voice.VoiceCaption
-import com.phoneuse.ui.voice.VoiceOrb
-import com.phoneuse.ui.voice.rememberVoiceInput
 
 /** The device posture from Jetpack WindowManager; FLAT where there is no hinge. */
 @Composable
@@ -105,13 +100,7 @@ fun ResultPane(pane: PaneCard, onAction: (CardAction) -> Unit, modifier: Modifie
     }
 }
 
-/**
- * Board UnfoldedFlex (tabletop): the card on the top half, its buttons and a big voice button on the bottom half.
- * [reply]: the newest reply (or the live answer), shown above the card so a spoken request that got a text
- * answer or an error still shows it; [outdated] marks the card as an earlier result.
- * [runningHere]: the agent is working on this conversation; the voice button then becomes a stop button and
- * the latest step shows above it. Spoken text goes to [onVoice] (a new request, or steering a run).
- */
+/** Tabletop: result above the hinge, card actions and active-task controls below. */
 @Composable
 fun FlexScreen(
     pane: PaneCard,
@@ -120,7 +109,6 @@ fun FlexScreen(
     onAction: (CardAction) -> Unit,
     runningHere: Boolean,
     liveSteps: List<StepLog>,
-    onVoice: (String) -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -170,7 +158,7 @@ fun FlexScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (buttons.isNotEmpty()) {
-                // Scrolls when an event has many conflicts, so the voice button keeps its room.
+                // Scrolls when an event has many conflicts, so the stop control keeps its room.
                 Column(
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),

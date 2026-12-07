@@ -123,7 +123,11 @@ class NvidiaModelRegistry {
             .distinct()
 
     fun updateDiscoveredCatalog(listedIds: List<String>) {
-        discoveredModels = listedIds.distinct()
+        val normalizedIds = listedIds.map(String::trim).filter(String::isNotEmpty).distinct()
+        // Some endpoints can return an empty catalog while chat itself works.
+        // Don't mark every model unavailable (or erase a previous good snapshot) in that case.
+        if (normalizedIds.isEmpty()) return
+        discoveredModels = normalizedIds
         val listedSet = discoveredModels.toSet()
         for ((id, cur) in capabilities) {
             capabilities[id] = cur.copy(listedInAccount = id in listedSet)
@@ -347,8 +351,9 @@ class NvidiaModelRegistry {
         fun inferCapability(id: String): NvidiaModelCapability {
             val lower = id.lowercase()
             val pinnedOff = ModelCapabilityRegistry.isPinnedTextOnly(id)
-            val vision = !pinnedOff && listOf("-vl", "vl-", "vision", "omni", "multimodal", "neva", "kosmos", "paligemma", "pixtral", "4o", "gemini")
-                .any { it in lower }
+            val vision = !pinnedOff && (ModelCapabilityRegistry.isExplicitVisionModel(id) ||
+                listOf("-vl", "vl-", "vision", "omni", "multimodal", "neva", "kosmos", "paligemma", "pixtral", "4o", "gemini")
+                    .any { it in lower })
             val fast = listOf("nano", "mini", "flash", "8b", "9b", "7b", "30b", "lite", "instant")
                 .any { it in lower }
             val reasoning = listOf("ultra", "reasoning", "think", "r1", "super")

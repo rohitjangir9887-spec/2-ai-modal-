@@ -67,7 +67,7 @@ val QUICK_ACTIONS get() = listOf(
     QuickAction(tr("Sum up alerts", "알림 요약"), tr("Summarize my unread notifications", "안 읽은 알림 요약해줘"), { PuIcons.Lines }, short = tr("Alerts", "알림")),
     QuickAction(tr("Add event", "일정 넣기"), tr("Add a dentist appointment tomorrow at 3 PM", "내일 오후 3시 치과 일정 넣어줘"), { PuIcons.Calendar }, short = tr("Events", "일정")),
     QuickAction(tr("Tidy files", "파일 정리"), tr("Tidy up my Downloads folder", "다운로드 폴더 정리해줘"), { PuIcons.Folder }, short = tr("Files", "파일")),
-    QuickAction(tr("Hey Juli", "줄리 음성"), tr("Hey Juli, what can you do?", "헤이 줄리, 무엇을 도와줄 수 있어?"), { PuIcons.Mic }, accent = true, short = tr("Hey Juli", "줄리")),
+    QuickAction(tr("Ask JULI", "줄리에게 물어보기"), tr("JULI, what can you do?", "줄리, 무엇을 도와줄 수 있어?"), { PuIcons.Question }, accent = true, short = tr("Ask JULI", "줄리")),
     QuickAction(tr("Task Progress", "작업 현황"), tr("Show current task progress and status", "현재 작업 진행 상황 보여줘"), { PuIcons.Step }, short = tr("Progress", "현황")),
 )
 

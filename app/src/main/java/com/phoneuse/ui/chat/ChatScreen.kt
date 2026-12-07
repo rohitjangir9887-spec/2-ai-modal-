@@ -102,7 +102,6 @@ fun ChatScreen(
     onModelChip: () -> Unit,
     input: TextFieldValue,
     onInput: (TextFieldValue) -> Unit,
-    onAppendSpeech: (String) -> Unit,
     modifier: Modifier = Modifier,
     memoryIds: Set<Long>? = null,
     onForgetMemory: (Long) -> Unit = {},
@@ -298,10 +297,8 @@ fun ChatScreen(
                 )
             }
             Composer(
-                conversationId = current,
                 value = input,
                 onValueChange = onInput,
-                onAppendSpeech = onAppendSpeech,
                 placeholder = when {
                     card is ChatCard.Confirm -> tr("Say here if you want it different", "다르게 하려면 여기에 말해요")
                     card is ChatCard.Ask -> tr("You can type another answer", "다른 답을 써도 돼요")
@@ -313,7 +310,6 @@ fun ChatScreen(
                 },
                 // Stop and steering belong to the run shown here; another conversation's run has the banner.
                 running = runningHere,
-                showMic = false,
                 onSend = { submit() },
                 onStop = { vm.stop() },
                 focusRequester = focus,
