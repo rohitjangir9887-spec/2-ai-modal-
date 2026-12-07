@@ -44,6 +44,7 @@ internal class OverlaySession(
     private var overlayGate: OverlayUserGate? = null
 
     val active: Boolean get() = overlay != null
+    val minimized: Boolean get() = overlay?.minimized == true
 
     /** Routes cards here while engaged; [RoutingUserGate] only calls it then. */
     val gate: UserGate = object : UserGate {

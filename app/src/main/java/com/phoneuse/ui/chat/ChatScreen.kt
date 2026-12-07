@@ -283,6 +283,20 @@ fun ChatScreen(
             ) {
                 AttachSheet(attach)
             }
+            if (!running && card == null) {
+                val background = com.phoneuse.agent.BackgroundMode.requested(input.text)
+                Text(
+                    if (background) "Background mode: ON · no screen actions" else "Background mode · use phone while JULI works",
+                    Modifier.clip(RoundedCornerShape(12.dp))
+                        .background(if (background) c.accentSoft else c.sunken)
+                        .clickable(role = Role.Button) {
+                            val next = com.phoneuse.agent.BackgroundMode.toggle(input.text)
+                            onInput(TextFieldValue(next, TextRange(next.length)))
+                        }.padding(horizontal = 12.dp, vertical = 9.dp),
+                    color = if (background) c.accentText else c.textSub,
+                    fontSize = 12.sp,
+                )
+            }
             Composer(
                 conversationId = current,
                 value = input,

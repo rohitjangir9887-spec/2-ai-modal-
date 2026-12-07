@@ -169,6 +169,7 @@ fun DockContent(
     handoffSize: IntSize? = null,
     onPauseToggle: () -> Unit = {},
     onQueueSubmit: (DockCard?) -> Boolean = { false },
+    onMinimizedChange: (Boolean) -> Unit = {},
 ) {
     val card = state.card
     if (card is DockCard.HandOff) {
@@ -273,7 +274,12 @@ fun DockContent(
                     panelState = panelState,
                     onToggleMinimized = {
                         panelState = panelState.toggleMinimized()
-                        if (panelState.minimized && !state.paused && state.phase != AgentPhase.IDLE) onPauseToggle()
+                        if (panelState.minimized) {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                            onInputFocus(false)
+                        }
+                        onMinimizedChange(panelState.minimized)
                     },
                     onToggleLogsVisible = { panelState = panelState.toggleLogsVisible() },
                     onToggleLogsExpanded = { panelState = panelState.toggleLogsExpanded() },
@@ -373,8 +379,8 @@ private fun StatusHeader(
                     .semantics { contentDescription = if (minimized) tr("Expand task panel", "작업 패널 펼치기") else tr("Minimize task panel", "작업 패널 접기") }
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button, onClick = onToggleMinimized)
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
-                fontSize = 14.sp, color = c.textSub,
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                fontSize = 18.sp, color = c.textSub,
             )
             Spacer(Modifier.width(3.dp))
             if (!minimized && state.allLines.isNotEmpty()) {

@@ -2,9 +2,25 @@ package com.phoneuse.agent
 
 /** Explicit user-selected no-screen mode. No UI navigation, screenshots, sends or destructive tools. */
 internal object BackgroundMode {
-    fun requested(text: String): Boolean {
+    private val prefixes = listOf(
+        "background:", "background me", "background mein", "background ne",
+        "बैकग्राउंड में", "बैकग्राउंड:", "without opening apps", "without touching screen",
+    ).sortedByDescending { it.length }
+
+    private fun prefix(text: String): String? {
         val value = text.trimStart().lowercase()
-        return listOf("background:", "background me", "background mein", "background ne", "बैकग्राउंड में", "बैकग्राउंड:", "without opening apps", "without touching screen").any { value.startsWith(it) }
+        return prefixes.firstOrNull {
+            value.startsWith(it) && (it.endsWith(":") || value.length == it.length ||
+                value.getOrNull(it.length)?.isWhitespace() == true)
+        }
+    }
+
+    fun requested(text: String): Boolean = prefix(text) != null
+
+    fun toggle(text: String): String {
+        val clean = text.trimStart()
+        val match = prefix(clean)
+        return if (match == null) "Background: $clean" else clean.drop(match.length).trimStart()
     }
 
     val allowed = setOf(

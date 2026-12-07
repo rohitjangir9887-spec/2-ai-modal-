@@ -82,6 +82,9 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
 
     @Volatile
     private var shown = false
+    @Volatile
+    var minimized = false
+        private set
     private var blocking = true
     private var inputFocusable = false
     private var handoffId: Long? = null
@@ -114,6 +117,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     fun show(conversationId: Long? = null) = onMain {
         if (shown || isClosed) return@onMain
         shown = true
+        minimized = false
         closing = false
         owner.resume()
         try {
@@ -173,6 +177,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
                 focusClears = clears,
                 onStop = { onStop() },
                 onPauseToggle = { onPauseToggle() },
+                onMinimizedChange = { minimized = it },
                 onSubmit = { card ->
                     shown && !closing && card == state.value.card && draft.submit { text ->
                         submitDockText(card, text, onCardResult, onSteer)
@@ -543,7 +548,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
             val p = dockParams ?: return@let
             p.flags = withFlag(p.flags, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, !inputFocusable)
             val dockHidden = dockHideDepth > 0 || listening
-            p.flags = withFlag(p.flags, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, dockHidden)
+            val dockUntouchable = dockHidden || captureDepth > 0
+            p.flags = withFlag(p.flags, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, dockUntouchable)
             // Hidden by alpha, not visibility, like the border: it keeps drawing, so its frame commit comes promptly.
             v.alpha = if (captureDepth > 0 || dockHidden) 0f else 1f
             update(v, p)

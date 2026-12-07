@@ -314,6 +314,11 @@ class AgentRunner(
         // A new run silences a reply still being read aloud (not a refused one, e.g. a routine firing while busy).
         ReadAloud.stop()
         val started = overlay!!
+        // Only explicit user-started no-screen work gets a foreground data service.
+        if (source == Source.APP && !suggested && uiVisible.value &&
+            com.phoneuse.agent.BackgroundMode.requested(text)) {
+            BackgroundTaskService.start(context, taskId)
+        }
         // The run's end, or a job cancelled before its body ever ran: reset state, release the overlay, free the slot.
         launched.invokeOnCompletion {
             runSlot.release(launched) {
@@ -929,7 +934,7 @@ class AgentRunner(
         _liveSearches.value = 0
         // A run from the chat that operated another app brings the chat back, showing the reply.
         val usedDevice = e.deviceUsed && !uiVisible.value
-        val shouldReturn = ReturnPolicy.shouldReturn(e.source, usedDevice, e.stayInApp, e.outcome)
+        val shouldReturn = !e.overlay.minimized && ReturnPolicy.shouldReturn(e.source, usedDevice, e.stayInApp, e.outcome)
         // Finish any open dictation before bringing another activity forward or reading the reply aloud.
         val last = e.overlay.release(if (e.cancelled || shouldReturn) 0 else RESULT_LINGER_MS, runJob)
         if (id != null && answer != null && !e.cancelled && e.source != Source.ROUTINE) {
