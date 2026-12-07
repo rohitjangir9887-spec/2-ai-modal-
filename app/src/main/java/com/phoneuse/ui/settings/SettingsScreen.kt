@@ -42,12 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
-import com.phoneuse.app.AssistAction
 import com.phoneuse.app.ControlSpeed
 import com.phoneuse.app.FontSize
 import com.phoneuse.app.QuietHours
@@ -189,7 +186,6 @@ fun SettingsScreen(
     var permissionsOpen by rememberSaveable { mutableStateOf(false) }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
     var nvidiaOpen by rememberSaveable { mutableStateOf(false) }
-    var juliVoiceOpen by rememberSaveable { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     // A shorter retention that would delete conversations at once: (days, how many) until confirmed.
     var shorten by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -198,34 +194,16 @@ fun SettingsScreen(
     val confirmSend by settings.confirmSend.collectAsState(true)
     val riskJudge by settings.riskJudge.collectAsState(true)
     val understand by settings.understandNotifications.collectAsState(true)
-    val assistAction by settings.assistAction.collectAsState(AssistAction.SUGGEST)
     val speed by settings.controlSpeed.collectAsState(ControlSpeed.NORMAL)
     val summaryMinute by settings.summaryMinute.collectAsState(SettingsStore.DEFAULT_SUMMARY_MINUTE)
     val quiet by settings.quietHours.collectAsState(QuietHours())
     val fontSize by settings.fontSize.collectAsState(FontSize.DEFAULT)
     val unfolded by settings.unfoldedLayout.collectAsState(UnfoldedLayout.SIDE_BY_SIDE)
-    val voice by settings.voiceLanguage.collectAsState(SettingsStore.DEFAULT_VOICE_LANGUAGE)
-    val readAloud by settings.readAloud.collectAsState(false)
     val screenContent by settings.screenContent.collectAsState(ScreenContent.ALL)
-    val juliWakeWord by settings.juliWakeWordOn.collectAsState(false)
-    val continuousVoice by settings.nvidiaContinuousVoice.collectAsState(false)
-    val juliVoicePersona by settings.juliVoicePersona.collectAsState("JULI_FEMALE")
-    val juliTone by settings.juliTone.collectAsState("POLITE")
 
     if (permissionsOpen) {
         BackHandler { permissionsOpen = false }
         PermissionsPage(permissions, onBack = { permissionsOpen = false }, modifier = modifier)
-        return
-    }
-    if (juliVoiceOpen) {
-        BackHandler { juliVoiceOpen = false }
-        JuliVoiceSettingsPage(
-            settings = settings,
-            permissions = permissions,
-            onBack = { juliVoiceOpen = false },
-            onOpenPermissions = { permissionsOpen = true },
-            modifier = modifier,
-        )
         return
     }
     if (licensesOpen) {
@@ -315,7 +293,7 @@ fun SettingsScreen(
                     tr("Phone permissions", "폰 권한"),
                     if (missing == 0) tr("All allowed", "모두 허용") else tr("$missing needed", "${missing}개 필요"),
                     onClick = { permissionsOpen = true },
-                    sub = tr("Accessibility, microphone, assistant, files, notifications", "접근성, 마이크, 어시스턴트, 파일, 알림"),
+                    sub = tr("Accessibility, files, notifications", "접근성, 파일, 알림"),
                     dot = if (missing == 0) c.success else c.accentText,
                 )
             }
@@ -336,7 +314,6 @@ fun SettingsScreen(
                     tr("The AI judges from the screen whether a step pays, sends or deletes, and asks you then. Off: keyword checks only", "AI가 조작하면서 화면을 보고 결제·전송·삭제인지 직접 판단해 그때 확인을 받아요. 끄면 키워드 검사만 해요"),
                     riskJudge,
                 ) { v -> scope.launch { settings.setRiskJudge(v) } }
-                ValueRow(tr("Press and hold side button", "측면 버튼 길게 누르기"), label(ASSIST_LABELS, assistAction), onClick = { choice = Choice.ASSIST })
                 ValueRow(tr("Control speed", "조작 속도"), label(SPEED_LABELS, speed), onClick = { choice = Choice.SPEED })
             }
 
@@ -460,10 +437,6 @@ fun SettingsScreen(
                     if (count > 0) shorten = v to count else settings.setRetentionDays(v)
                 }
             }
-            Choice.ASSIST -> ChoiceDialog(
-                tr("Press and hold side button", "측면 버튼 길게 누르기"), ASSIST_LABELS, assistAction, close,
-                note = tr("‘Ideas for this screen’ sends the text on screen to a light model, which suggests things to do. Nothing happens before you press.", "‘이 화면으로 할 일’은 지금 화면의 글자를 가벼운 모델에 보내 할 만한 일을 골라 줘요. 누르기 전에는 아무것도 하지 않아요."),
-            ) { v -> scope.launch { settings.setAssistAction(v) } }
             Choice.SPEED -> ChoiceDialog(
                 tr("Control speed", "조작 속도"), SPEED_LABELS, speed, close,
                 note = tr("How long it waits for the screen to change. If it keeps mis-tapping on a slow phone or app, try ‘Slow’.", "화면이 바뀌기를 기다리는 시간이에요. 느린 폰이나 앱에서 자꾸 헛누르면 ‘천천히’로 바꿔 보세요."),
@@ -478,13 +451,6 @@ fun SettingsScreen(
             ) { v -> scope.launch { settings.setQuietHours(v) } }
             Choice.FONT -> ChoiceDialog(tr("Text size", "글자 크기"), FONT_LABELS, fontSize, close) { v -> scope.launch { settings.setFontSize(v) } }
             Choice.UNFOLDED -> ChoiceDialog(tr("On the unfolded screen", "펼친 화면에서"), UNFOLDED_LABELS, unfolded, close) { v -> scope.launch { settings.setUnfoldedLayout(v) } }
-            Choice.VOICE -> ChoiceDialog(tr("Speak by voice", "음성으로 말하기"), VOICE_LABELS, voice, close) { v -> scope.launch { settings.setVoiceLanguage(v) } }
-            Choice.JULI_VOICE -> ChoiceDialog(tr("Voice persona", "음성 비서 목소리"), JULI_VOICE_LABELS, juliVoicePersona, close) { v ->
-                scope.launch { settings.setJuliVoicePersona(v) }
-            }
-            Choice.JULI_TONE -> ChoiceDialog(tr("Conversational tone", "대화 어조"), JULI_TONE_LABELS, juliTone, close) { v ->
-                scope.launch { settings.setJuliTone(v) }
-            }
             Choice.SCREEN -> ChoiceDialog(
                 tr("Screen content sent to the model", "모델에 보내는 화면 내용"), SCREEN_LABELS, screenContent, close,
                 note = tr("With ‘Text only’, no screenshots are sent, just the text and structure of the screen. Screens made only of images get harder to handle.", "‘글자만’이면 화면 캡처는 보내지 않고 화면의 글자와 구조만 보내요. 그림으로만 된 화면은 다루기 어려워져요."),
@@ -1066,7 +1032,7 @@ private fun NvidiaAccountFields(
         Text(msg, fontSize = 12.5.sp, color = if (statusOk) c.success else c.danger)
     }
     SubRow(
-        tr("Roles, pointer & live voice", "역할 배정 · 포인터 · 실시간 음성"),
+        tr("Roles and pointer", "역할 배정 · 포인터"),
         tr("Configure Manager/Vision/Action/Coding/Fast & health", "관리자·비전·액션·코딩·고속 모델 및 상태 보기"),
         onClick = onOpenNvidia,
     )
@@ -1411,232 +1377,6 @@ private fun PermissionRow(p: PermissionStatus, first: Boolean, onOpen: () -> Uni
                 lineHeight = 18.sp,
                 color = c.text2,
             )
-        }
-    }
-}
-
-@Composable
-private fun JuliVoiceSettingsPage(
-    settings: SettingsStore,
-    permissions: List<PermissionStatus>,
-    onBack: () -> Unit,
-    onOpenPermissions: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = pu
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val juliWakeWord by settings.juliWakeWordOn.collectAsState(false)
-    val continuousVoice by settings.nvidiaContinuousVoice.collectAsState(false)
-    val persona by settings.juliVoicePersona.collectAsState("JULI_FEMALE")
-    val tone by settings.juliTone.collectAsState("POLITE")
-    val voiceLang by settings.voiceLanguage.collectAsState(SettingsStore.DEFAULT_VOICE_LANGUAGE)
-    val readAloud by settings.readAloud.collectAsState(false)
-    val parakeetUrl by settings.nvidiaParakeetEndpoint.collectAsState("")
-    val magpieUrl by settings.nvidiaMagpieEndpoint.collectAsState("")
-    val micStatus = permissions.firstOrNull { it.key == PermissionKey.MICROPHONE }
-    val assistantStatus = permissions.firstOrNull { it.key == PermissionKey.ASSISTANT }
-    var choice by rememberSaveable { mutableStateOf<Choice?>(null) }
-    var testingVoice by remember { mutableStateOf(false) }
-    var micEnergyResult by remember { mutableStateOf<String?>(null) }
-    var wakeWordResult by remember { mutableStateOf<String?>(null) }
-    var roundTripResult by remember { mutableStateOf<String?>(null) }
-    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-        if (!isGranted) {
-            Permissions.open(context, PermissionKey.MICROPHONE)
-        }
-    }
-
-    Column(modifier.fillMaxSize().background(c.bg)) {
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 6.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconBtn(PuIcons.Back, tr("Back", "뒤로"), onBack)
-            Text(tr("JULI AI Voice Setup", "줄리 AI 음성 비서 설정"), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text, textAlign = TextAlign.Center)
-            Spacer(Modifier.width(44.dp))
-        }
-
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-        ) {
-            Section(tr("Permissions & Status", "필수 권한 및 상태"))
-            Group {
-                ValueRow(
-                    tr("Microphone permission", "마이크 권한"),
-                    if (micStatus?.granted == true) tr("Allowed (Active)", "허용됨") else tr("Action Required (Tap to grant)", "권한 필요 (탭하여 허용)"),
-                    onClick = {
-                        if (micStatus?.granted == true) {
-                            Permissions.open(context, PermissionKey.MICROPHONE)
-                        } else {
-                            micLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                    sub = tr("Record audio for continuous chat & Hey Juli", "실시간 음성 대화 및 호출어 감지에 필요"),
-                    dot = if (micStatus?.granted == true) c.success else c.accentText,
-                    first = true,
-                )
-                ValueRow(
-                    tr("Digital assistant role", "기본 어시스턴트 역할"),
-                    if (assistantStatus?.granted == true) tr("Active", "설정됨") else tr("Optional", "선택 사항"),
-                    onClick = { Permissions.open(context, PermissionKey.ASSISTANT) },
-                    sub = tr("Side button long-press assistant trigger", "측면 버튼 길게 누르기로 호출"),
-                    dot = if (assistantStatus?.granted == true) c.success else c.textSub,
-                )
-                ValueRow(
-                    tr("All phone permissions", "전체 폰 권한 보기"),
-                    tr("Checklist", "확인"),
-                    onClick = onOpenPermissions,
-                )
-            }
-
-            Section(tr("Hands-Free Activation", "핸즈프리 호출어"))
-            Group {
-                SwitchRow(
-                    tr("“Hey Juli” offline detection", "‘Hey Juli’ 오프라인 호출어"),
-                    tr("Wake assistant hands-free with 'Hey Juli' or 'हे जूली'", "화면이 켜져 있을 때 ‘Hey Juli’ 또는 ‘हे जूली’로 호출"),
-                    juliWakeWord,
-                    first = true,
-                ) { v -> scope.launch { settings.setJuliWakeWord(v) } }
-                SwitchRow(
-                    tr("Continuous speech loop", "연속 대화 모드"),
-                    tr("Auto-listen after Juli completes speaking without pressing mic", "답변 후 마이크를 다시 누르지 않아도 자동으로 대화"),
-                    continuousVoice,
-                ) { v -> scope.launch { settings.setNvidiaContinuousVoice(v) } }
-            }
-
-            Section(tr("Voice Persona & Tone", "목소리 및 대화 스타일"))
-            Group {
-                ValueRow(
-                    tr("Voice persona", "음성 비서 목소리"),
-                    label(JULI_VOICE_LABELS, persona),
-                    onClick = { choice = Choice.JULI_VOICE },
-                    first = true,
-                )
-                ValueRow(
-                    tr("Conversational tone", "대화 어조"),
-                    label(JULI_TONE_LABELS, tone),
-                    onClick = { choice = Choice.JULI_TONE },
-                )
-                ValueRow(
-                    tr("Language & accent", "인식 언어"),
-                    label(VOICE_LABELS, voiceLang),
-                    onClick = { choice = Choice.VOICE },
-                )
-                SwitchRow(
-                    tr("Read answers aloud", "답 소리 내어 읽기"),
-                    tr("Reads final task results aloud", "작업 완료 시 결과를 음성으로 낭독"),
-                    readAloud,
-                ) { v -> scope.launch { settings.setReadAloud(v) } }
-            }
-
-            Section(tr("Voice Engines & Fallback Order", "음성 엔진 및 대체 순서"))
-            Group {
-                ValueRow(
-                    tr("Active speech synthesis (TTS)", "활성 음성 합성 (TTS)"),
-                    if (magpieUrl.isNotBlank()) "NVIDIA Magpie" else "Android Indian TTS",
-                    onClick = {},
-                    sub = tr("Fallback: 1. NVIDIA Magpie -> 2. Local Neural -> 3. Android System", "대체 순서: Magpie -> Local Neural -> Android TTS"),
-                    dot = if (magpieUrl.isNotBlank()) c.accentText else c.success,
-                    first = true,
-                )
-                ValueRow(
-                    tr("Active speech recognizer (ASR)", "활성 음성 인식 (ASR)"),
-                    if (parakeetUrl.isNotBlank()) "NVIDIA Parakeet" else "Android On-Device ASR",
-                    onClick = {},
-                    sub = tr("Fallback: 1. NVIDIA Parakeet -> 2. On-Device STT -> 3. System", "대체 순서: Parakeet -> On-Device STT -> Android Service"),
-                    dot = if (parakeetUrl.isNotBlank()) c.accentText else c.success,
-                )
-                ValueRow(
-                    tr("Wake-word engine", "호출어 감지 엔진"),
-                    if (juliWakeWord) "AudioRecord 16kHz + VAD" else "Disabled",
-                    onClick = {},
-                    sub = tr("Offline keyword spotting with echo suppression", "자체 음성 에코 방지 및 16kHz VAD 감지"),
-                    dot = if (juliWakeWord) c.success else c.textSub,
-                )
-            }
-
-            Section(tr("Voice Diagnostics & Live Tests", "음성 진단 및 실시간 테스트"))
-            Group {
-                // Test 1: Microphone Hardware Energy
-                ValueRow(
-                    tr("Test microphone hardware", "마이크 하드웨어 테스트"),
-                    micEnergyResult ?: tr("Run probe", "측정 시작"),
-                    onClick = {
-                        scope.launch {
-                            micEnergyResult = "Sampling…"
-                            val (ok, level) = com.phoneuse.voice.JuliWakeWordDetector.shared.sampleMicrophoneEnergy(context)
-                            micEnergyResult = if (ok) "Level: ${(level * 100).toInt()}% (Verified)" else "Mic error / denied"
-                        }
-                    },
-                    sub = tr("Captures authorized 400ms buffer and computes acoustic RMS energy", "마이크 입력을 400ms 측정하여 음향 에너지 확인"),
-                    first = true,
-                )
-
-                // Test 2: Wake Word Detection
-                ValueRow(
-                    tr("Test “Hey Juli” keyword", "‘Hey Juli’ 호출어 테스트"),
-                    wakeWordResult ?: tr("Evaluate test target", "단어 검증"),
-                    onClick = {
-                        val testDetector = com.phoneuse.voice.JuliWakeWordDetector()
-                        testDetector.setEnabled(true)
-                        val match1 = testDetector.matchesWakeWord("hey juli", 0.7f)
-                        val match2 = testDetector.matchesWakeWord("हे जूली", 0.7f)
-                        wakeWordResult = if (match1 && match2) "Matched 'Hey Juli' & 'हे जूली'" else "Check failed"
-                    },
-                    sub = tr("Verifies acoustic/phonetic matching in English & Hindi", "영어 및 힌디어 표기 호출어 매칭 검증"),
-                )
-
-                // Test 3: Audible Speech Synthesis
-                ValueRow(
-                    tr("Test speech synthesis (TTS)", "줄리 목소리 시험 듣기"),
-                    if (testingVoice) "Playing…" else "▶ Play",
-                    onClick = {
-                        if (!testingVoice) {
-                            testingVoice = true
-                            com.phoneuse.voice.KokoroVoiceEngine.speak(
-                                context = context,
-                                text = "नमस्ते! मैं जूली हूँ, आपकी AI फोन असिस्टेंट। मैं आपके लिए क्या कर सकती हूँ?",
-                                languageTag = "hi-IN",
-                                onDone = { testingVoice = false },
-                            )
-                        }
-                    },
-                    sub = tr("Plays verified audible Hindi female voice sample", "실제 음성으로 힌디어 샘플 낭독"),
-                )
-
-                // Test 4: Conversational Intent Round-Trip
-                ValueRow(
-                    tr("Test conversational turn-taking", "대화 턴 테이킹 테스트"),
-                    roundTripResult ?: tr("Run intent test", "테스트"),
-                    onClick = {
-                        val coordinator = com.phoneuse.voice.JuliVoiceCommandCoordinator()
-                        val cmd = coordinator.classify("Juli, Chrome kholo aur search karo")
-                        val ack = com.phoneuse.voice.JuliPersonality.onTaskStarted(cmd.cleanedPrompt, cmd.targetApp)
-                        roundTripResult = "${cmd.type}: '$ack'"
-                    },
-                    sub = tr("Simulates speech intent classification and ack response", "음성 명령 분류 및 응답 생성 확인"),
-                )
-            }
-        }
-    }
-
-    choice?.let { open ->
-        val close = { choice = null }
-        when (open) {
-            Choice.JULI_VOICE -> ChoiceDialog(tr("Voice persona", "음성 비서 목소리"), JULI_VOICE_LABELS, persona, close) { v ->
-                scope.launch { settings.setJuliVoicePersona(v) }
-            }
-            Choice.JULI_TONE -> ChoiceDialog(tr("Conversational tone", "대화 어조"), JULI_TONE_LABELS, tone, close) { v ->
-                scope.launch { settings.setJuliTone(v) }
-            }
-            Choice.VOICE -> ChoiceDialog(tr("Speak by voice", "음성으로 말하기"), VOICE_LABELS, voiceLang, close) { v ->
-                scope.launch { settings.setVoiceLanguage(v) }
-            }
-            else -> Unit
         }
     }
 }

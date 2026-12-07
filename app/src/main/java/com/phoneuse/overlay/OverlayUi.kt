@@ -164,7 +164,6 @@ fun DockContent(
     onSubmit: (DockCard?) -> Boolean,
     onCardResult: (id: Long, result: String) -> Unit,
     onInputFocus: (Boolean) -> Unit,
-    onVoice: () -> Unit = {},
     onMoveHandoff: () -> Unit = {},
     handoffSize: IntSize? = null,
     onPauseToggle: () -> Unit = {},
@@ -261,7 +260,6 @@ fun DockContent(
                     stopInPill = stopInPill,
                     onSend = { send() },
                     onStop = onStop,
-                    onVoice = onVoice,
                     onFocus = { focused ->
                         onInputFocus(focused)
                         if (focused) wantKeyboard = true
@@ -529,7 +527,6 @@ private fun InputPill(
     onSend: () -> Unit,
     onStop: () -> Unit,
     onFocus: (Boolean) -> Unit,
-    onVoice: () -> Unit,
 ) {
     val c = pu
     val text = draft.text
@@ -558,7 +555,6 @@ private fun InputPill(
                 keyboardActions = KeyboardActions(onSend = { onSend() }),
             )
         }
-        IconBtn(PuIcons.Mic, tr("Voice input", "음성 입력"), onClick = onVoice, tint = c.textSub, modifier = Modifier.size(48.dp))
         if (stopInPill && text.isBlank()) {
             Box(
                 Modifier

@@ -456,6 +456,12 @@ class AgentLoop(
 
                 val screenFingerprint = current?.let(ScreenJournal::fingerprint)
                 val sendSignature = sendActionSignature(call, current)
+                if (sendSignature != null && stallGuard.isDeclinedSend(sendSignature, screenFingerprint)) {
+                    input += call
+                    addOutput(InputItem.FunctionOutput(call.callId,
+                        "CANCELLED by user: do not ask again or resend this same draft on this screen."), null)
+                    continue
+                }
                 if (sendSignature != null && stallGuard.isDuplicateSend(sendSignature, screenFingerprint)) {
                     input += call
                     addOutput(InputItem.FunctionOutput(call.callId, DUPLICATE_SEND_BLOCKED), null)
@@ -495,6 +501,9 @@ class AgentLoop(
                     continue
                 }
                 val result = executor.execute(call, current)
+                if (sendSignature != null && result.output.startsWith("CANCELLED by user")) {
+                    stallGuard.recordDeclinedSend(sendSignature, screenFingerprint)
+                }
                 if (sendSignature != null &&
                     !result.output.startsWith("ERROR") &&
                     !result.output.startsWith("STOPPED") &&

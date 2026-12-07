@@ -37,6 +37,24 @@ class NvidiaNimClientTest {
     }
 
     @Test
+    fun catalogListsTrimmedUniqueStringIdsInServerOrder() {
+        server.enqueue(MockResponse().setBody(
+            """{"data":[{"id":" meta/muse-glimmer-30b "},{"id":"nvidia/example"},{"id":"meta/muse-glimmer-30b"},{"id":42},{"id":" "},{}]}""",
+        ))
+        val ids = NvidiaNimClient.listModels("nvapi-test", http, server.url("/v1/").toString())
+        assertEquals(listOf("meta/muse-glimmer-30b", "nvidia/example"), ids)
+        val request = server.takeRequest(1, TimeUnit.SECONDS)!!
+        assertEquals("/v1/models", request.path)
+        assertEquals("Bearer nvapi-test", request.getHeader("Authorization"))
+    }
+
+    @Test(expected = ModelException::class)
+    fun malformedCatalogDoesNotLookLikeASuccessfulEmptyList() {
+        server.enqueue(MockResponse().setBody("""{"message":"unexpected response"}"""))
+        NvidiaNimClient.listModels("nvapi-test", http, server.url("/v1/").toString())
+    }
+
+    @Test
     fun streamsSseDeltasAndAssemblesPartialToolCalls() = runTest {
         val sse = buildString {
             append("data: {\"choices\":[{\"delta\":{\"content\":\"Opening \"}}]}\n\n")

@@ -100,25 +100,6 @@ fun DrawerContent(
             }
         }
 
-        val voiceTool = RoundedCornerShape(14.dp)
-        Row(
-            Modifier
-                .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 4.dp)
-                .fillMaxWidth()
-                .height(48.dp)
-                .clip(voiceTool)
-                .background(c.sunken)
-                .border(1.dp, c.line, voiceTool)
-                .clickable(role = Role.Button, onClick = onSettings)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(PuIcons.Mic, null, tint = c.accentText, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(tr("JULI AI Voice Assistant", "줄리 AI 음성 비서"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            Text(tr("Hey Juli", "호출어"), fontSize = 12.sp, color = c.accentText, fontWeight = FontWeight.Medium)
-        }
-
         if (onTaskDetails != null) {
             val taskTool = RoundedCornerShape(14.dp)
             Row(

@@ -664,10 +664,11 @@ class NvidiaNimClient(
                         }
                         throw ModelException(response.code, clean)
                     }
-                    val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
-                    val data = root["data"] as? JsonArray ?: return emptyList()
+                    val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+                    val data = root?.get("data") as? JsonArray
+                        ?: throw ModelException(null, "Invalid NVIDIA model catalog: expected a data array", retryable = false)
                     return data.mapNotNull { (it as? JsonObject)?.get("id") as? JsonPrimitive }
-                        .mapNotNull { it.contentOrNull?.takeIf(String::isNotBlank) }
+                        .mapNotNull { if (it.isString) it.contentOrNull?.trim()?.takeIf(String::isNotEmpty) else null }
                         .distinct()
                 }
             } catch (e: IOException) {

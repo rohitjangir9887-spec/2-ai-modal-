@@ -39,15 +39,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.phoneuse.app.AppGraph
-import com.phoneuse.app.ReadAloud
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -81,11 +78,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import com.phoneuse.chat.MessageRole
 import com.phoneuse.chat.StepLog
-import com.phoneuse.notify.NotifyText
 import com.phoneuse.ui.cards.ResultCard
 import com.phoneuse.ui.fold.PaneCard
 import com.phoneuse.ui.cards.rememberCardActionRunner
 import com.phoneuse.ui.theme.MonoStyle
+import com.phoneuse.ui.theme.IconBtn
 import com.phoneuse.ui.theme.PuButton
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
@@ -162,35 +159,22 @@ private fun Modifier.copyOnLongPress(text: String): Modifier {
         )
 }
 
-/** An answer; long-press opens 복사 and 소리 내어 읽기 (읽기 멈추기 while it is being read). */
-@OptIn(ExperimentalFoundationApi::class)
+/** Select individual words in the rendered answer, or copy the whole response with the action below. */
 @Composable
 private fun AnswerText(text: String) {
-    val c = pu
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
-    var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        MarkdownText(
-            text,
-            Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                    onLongClickLabel = tr("Copy", "복사 또는 소리 내어 읽기"),
-                    onLongClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menu = true
-                    },
-                ),
-        )
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
-            DropdownMenuItem(text = { Text(tr("Copy", "복사"), color = c.text) }, onClick = {
-                menu = false
-                copyToClipboard(context, NotifyText.plain(text).ifBlank { text })
-            })
+    Column(Modifier.fillMaxWidth()) {
+        SelectionContainer(Modifier.fillMaxWidth()) {
+            MarkdownText(text, Modifier.fillMaxWidth())
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            IconBtn(
+                PuIcons.Copy,
+                tr("Copy full answer", "답변 전체 복사"),
+                { copyToClipboard(context, text) },
+                tint = pu.textSub,
+                iconSize = 16.dp,
+            )
         }
     }
 }

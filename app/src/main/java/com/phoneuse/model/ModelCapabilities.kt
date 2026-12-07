@@ -53,6 +53,8 @@ object ModelCapabilityRegistry {
     private val KNOWN_VISION_MODELS = setOf(
         "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        // https://build.nvidia.com/meta/muse-glimmer-30b
+        "meta/muse-glimmer-30b",
     )
 
     private val VISION_NAME_MARKERS = listOf(
@@ -79,10 +81,13 @@ object ModelCapabilityRegistry {
             .any { it in norm }
     }
 
+    internal fun isExplicitVisionModel(modelId: String): Boolean =
+        modelId.trim().lowercase() in KNOWN_VISION_MODELS
+
     fun inferDefaultVisionSupport(modelId: String): Boolean {
         if (isPinnedTextOnly(modelId)) return false
         val lower = modelId.trim().lowercase()
-        if (lower in KNOWN_VISION_MODELS) return true
+        if (isExplicitVisionModel(lower)) return true
         return VISION_NAME_MARKERS.any { it in lower }
     }
 

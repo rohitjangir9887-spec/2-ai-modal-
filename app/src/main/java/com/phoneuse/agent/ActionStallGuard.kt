@@ -16,6 +16,7 @@ internal class ActionStallGuard {
     private var last: Attempt? = null
     private var repeats = 0
     private val executedSends = ArrayList<SentRecord>()
+    private val declinedSends = ArrayList<SentRecord>()
 
     fun check(action: String, arguments: String, screenFingerprint: Int?): Decision {
         if (screenFingerprint == null || action !in WATCHED_ACTIONS) return Decision.ALLOW
@@ -45,13 +46,25 @@ internal class ActionStallGuard {
         return executedSends.any { it.screenFingerprint == screenFingerprint && it.signature == signature }
     }
 
+    /** A retry may not turn a declined confirmation into another prompt on the same target. */
+    fun isDeclinedSend(signature: String, screenFingerprint: Int?): Boolean =
+        screenFingerprint != null && SentRecord(signature, screenFingerprint) in declinedSends
+
+    fun recordDeclinedSend(signature: String, screenFingerprint: Int?) {
+        remember(declinedSends, signature, screenFingerprint)
+    }
+
     fun recordExecutedSend(signature: String, screenFingerprint: Int?) {
+        remember(executedSends, signature, screenFingerprint)
+    }
+
+    private fun remember(records: MutableList<SentRecord>, signature: String, screenFingerprint: Int?) {
         if (screenFingerprint == null) return
         val record = SentRecord(signature, screenFingerprint)
-        if (executedSends.none { it == record }) {
-            executedSends += record
-            if (executedSends.size > MAX_SENT_RECORDS) {
-                executedSends.removeAt(0)
+        if (records.none { it == record }) {
+            records += record
+            if (records.size > MAX_SENT_RECORDS) {
+                records.removeAt(0)
             }
         }
     }

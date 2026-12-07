@@ -73,7 +73,6 @@ import com.phoneuse.ui.chat.ChatScreen
 import com.phoneuse.ui.chat.ChatViewModel
 import com.phoneuse.ui.chat.ConversationDraft
 import com.phoneuse.ui.chat.ConversationDrafts
-import com.phoneuse.ui.chat.appendSpeech
 import com.phoneuse.ui.chat.rememberAttachActions
 import com.phoneuse.ui.chat.rememberConversationDraft
 import com.phoneuse.ui.chat.DrawerContent
@@ -589,7 +588,6 @@ private fun AppRoot(
                 onModelChip = { sheetOpen = true },
                 input = ownerDraft.value,
                 onInput = { ownerDraft.value = it },
-                onAppendSpeech = { ownerDraft.value = ownerDraft.value.appendSpeech(it) },
                 modifier = modifier,
                 memoryIds = memoryIds,
                 onForgetMemory = { memoryId -> memoryAction { AppGraph.memories.delete(memoryId) } },
@@ -867,9 +865,6 @@ private fun AppRoot(
                         onAction = onResultAction,
                         runningHere = runningHere,
                         liveSteps = liveSteps,
-                        onVoice = { spoken ->
-                            if (!vm.send(spoken)) Toast.makeText(context, tr("You can speak when the task in the other chat finishes", "다른 대화의 작업이 끝나면 말할 수 있어요"), Toast.LENGTH_SHORT).show()
-                        },
                         onStop = { vm.stop() },
                         modifier = Modifier.fillMaxSize().windowInsetsPadding(topInsets),
                     )

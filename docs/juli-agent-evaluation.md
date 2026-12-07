@@ -27,3 +27,11 @@ Measure wall time, tool calls per successful task, repeated unchanged actions, a
 - [AndroidWorld](https://github.com/google-research/android_world): emulator benchmark; use an isolated test device and a compatible model adapter. Default runner may require paid inference.
 - [AndroidControl](https://github.com/google-research/google-research/tree/master/android_control): external demonstration dataset; review license and privacy before training.
 - Background mode is selected by starting a chat with `Background me` or `background:`. Only listed direct read-only tools may run. Unsupported UI-only requests cannot run in this mode.
+
+## Text-only preview acceptance checks
+- With a synthetic conversation, long-press a word inside a wrapped Hinglish answer; select only one sentence and paste it in a local test note. Check full Copy retains Markdown.
+- Preview a ZIP containing a dummy `.env`, a large text file and an inert binary. Confirm no archive content runs, the credential is omitted, and bounded previews are clearly marked.
+- Use an empty NVIDIA discovery response, then a malformed response, then a catalog with repeated model IDs. Check presets and manual selection are still usable; only verified vision routes receive images.
+- Reject a synthetic send confirmation and have the test model retry the same draft without a screen change. Verify it neither sends nor prompts again; denial is not recorded as success.
+- Inspect app permissions and all chat/settings/dock/large-window entry points: no mic, wake word or voice assistant action.
+- Start a read-only background check and switch apps; verify no gestures, no competing screen control, and an available Stop action. Check minus keeps the screen task running while Pause is the control for manual use of that display.

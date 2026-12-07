@@ -6,7 +6,6 @@
     <!-- No texts, calls, call log or contacts permissions: next to accessibility they make Galaxy phones block the
          install as a suspected phishing app ("악성 앱으로 의심"). The agent uses the Phone, Messages and Contacts apps
          through the screen instead, and phone.Declared leaves out the tools that would need them. -->
-    <!-- In-app voice input (SpeechRecognizer without the system dialog). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -51,10 +50,6 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <!-- Speech recognizers for in-app voice input (VoiceRecognizer names Google's explicitly). -->
-        <intent>
-            <action android:name="android.speech.RecognitionService" />
         </intent>
         <!-- Map apps that take a route from a card (MapsIntents). -->
         <package android:name="com.nhn.android.nmap" />

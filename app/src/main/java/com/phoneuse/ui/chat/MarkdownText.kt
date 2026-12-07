@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
@@ -60,7 +61,7 @@ fun List<MdSpan>.toAnnotated(c: PuColors): AnnotatedString = buildAnnotatedStrin
 fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.text) {
     val c = pu
     val blocks = remember(text) { Markdown.parse(text) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.clipToBounds(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (block in blocks) {
             when (block) {
                 is MdBlock.Paragraph -> Text(block.spans.toAnnotated(c), fontSize = 15.sp, lineHeight = 25.sp, color = color)
@@ -78,9 +79,9 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                 )
                 is MdBlock.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (item in block.items) {
-                        Row(Modifier.padding(start = (item.level * 18).dp)) {
+                        Row(Modifier.fillMaxWidth().padding(start = (item.level.coerceIn(0, 3) * 18).dp)) {
                             Text("•", Modifier.width(18.dp), fontSize = 15.sp, lineHeight = 24.sp, color = c.textSub)
-                            Text(item.spans.toAnnotated(c), fontSize = 15.sp, lineHeight = 24.sp, color = color)
+                            Text(item.spans.toAnnotated(c), Modifier.weight(1f), fontSize = 15.sp, lineHeight = 24.sp, color = color)
                         }
                     }
                 }
@@ -97,7 +98,7 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                                 color = c.accentText,
                             )
                             Spacer10()
-                            Text(item.spans.toAnnotated(c), fontSize = 14.5.sp, lineHeight = 23.sp, color = color)
+                            Text(item.spans.toAnnotated(c), Modifier.weight(1f), fontSize = 14.5.sp, lineHeight = 23.sp, color = color)
                         }
                     }
                 }
@@ -120,7 +121,7 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                     Box(Modifier.padding(start = 10.dp).width(3.dp).height(22.dp).background(c.accent, RoundedCornerShape(2.dp)))
                     Text(
                         block.spans.toAnnotated(c),
-                        Modifier.padding(start = 10.dp, end = 12.dp),
+                        Modifier.weight(1f).padding(start = 10.dp, end = 12.dp),
                         fontSize = 15.sp,
                         lineHeight = 24.sp,
                         color = pu.text,

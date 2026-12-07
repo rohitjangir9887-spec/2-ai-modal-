@@ -16,6 +16,29 @@ class NvidiaOrchestrationTest {
     )
 
     @Test
+    fun emptyCatalogKeepsPresetsEligibleAndRetainsLastGoodSnapshot() {
+        val reg = NvidiaModelRegistry()
+        val preset = NvidiaModelRegistry.VISION_PRIMARY
+        reg.updateDiscoveredCatalog(emptyList())
+        assertTrue(reg.capability(preset).isEligible())
+
+        reg.updateDiscoveredCatalog(listOf(" $preset ", preset, " "))
+        reg.updateDiscoveredCatalog(emptyList())
+        assertEquals(listOf(preset), reg.discoveredModels)
+        assertEquals(true, reg.capability(preset).listedInAccount)
+    }
+
+    @Test
+    fun discoveredMuseGlimmerCanHandleImagesDespiteItsModelName() {
+        val reg = NvidiaModelRegistry()
+        val modelId = "meta/muse-glimmer-30b"
+        assertFalse(reg.visionCandidates().contains(modelId))
+        reg.updateDiscoveredCatalog(listOf(modelId))
+        assertEquals(listOf(modelId), reg.visionCandidates())
+        assertFalse(reg.capability(modelId).canAcceptImages(visionEnabled = false))
+    }
+
+    @Test
     fun defaultRoleAssignmentsMatchRequiredModels() {
         val reg = NvidiaModelRegistry()
         assertEquals("nvidia/nemotron-3-ultra-550b-a55b", reg.assignment(AgentRole.MANAGER).primaryModel)
