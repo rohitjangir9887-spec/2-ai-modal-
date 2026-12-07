@@ -21,3 +21,9 @@ Measure wall time, tool calls per successful task, repeated unchanged actions, a
 - Minimize the task panel: pause the agent and release the touch blocker; Resume continues after a fresh observation.
 - Repeat an identical SMS tool call after approval or denial: no second send or confirmation for that recipient/body in the same task.
 - Change SMS text or recipient: normal confirmation rules still apply.
+
+## v0.0.18
+- `docs/evaluation/juli-screen-cases.jsonl`: 25 synthetic task cases for manual evaluation; not trained weights.
+- [AndroidWorld](https://github.com/google-research/android_world): emulator benchmark; use an isolated test device and a compatible model adapter. Default runner may require paid inference.
+- [AndroidControl](https://github.com/google-research/google-research/tree/master/android_control): external demonstration dataset; review license and privacy before training.
+- Background mode is selected by starting a chat with `Background me` or `background:`. Only listed direct read-only tools may run. Unsupported UI-only requests cannot run in this mode.

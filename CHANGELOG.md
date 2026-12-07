@@ -6,6 +6,11 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 - In a batch, the step right after a two-finger rotation or swipe checks screen capture again even when the screen looks unchanged, and a two-finger gesture makes one capture check before it starts instead of two.
 
+## [0.0.18]
+
+- Explicit read-only background mode with tool allowlist and execution-time enforcement.
+- Add native battery and local clock tools; include screen-grounding examples and 25 synthetic evaluation cases.
+
 ## [0.0.17]
 
 - Accept ZIP files as bounded, read-only text previews.

@@ -25,8 +25,7 @@ fun interface BatteryProvider {
 }
 
 /**
- * An example module, and the template for a new one: a single read-only tool, battery_status. It is not in
- * [ToolRegistry], so the model never sees it; this line there would offer it (see CONTRIBUTING.md):
+ * Read-only battery and clock tools, registered for real Android contexts (see CONTRIBUTING.md):
  *
  *     d.context?.let { DeviceInfoModule(BatteryProvider.of(it)) },
  *
@@ -39,10 +38,11 @@ internal class DeviceInfoModule(private val battery: BatteryProvider) : ToolModu
             "The phone's battery: {percent, charging}.",
             schema(),
         ),
+        ToolSpec("device_clock", "Read current local date, time and timezone without opening an app.", schema()),
     )
 
     /** The phone's own state, not text from someone else. */
-    override val userText: Set<String> = setOf("battery_status")
+    override val userText: Set<String> = setOf("battery_status", "device_clock")
 
     override suspend fun run(name: String, args: JsonObject, context: ToolContext): ToolResult = when (name) {
         "battery_status" -> {
@@ -56,6 +56,14 @@ internal class DeviceInfoModule(private val battery: BatteryProvider) : ToolModu
                 }
                 ToolResult(json.toString(), null, null, null)
             }
+        }
+        "device_clock" -> {
+            val now = java.time.ZonedDateTime.now()
+            ToolResult(buildJsonObject {
+                put("local_time", now.toLocalDateTime().toString())
+                put("zone", now.zone.id)
+                put("offset", now.offset.toString())
+            }.toString(), null, null, null)
         }
         else -> ToolResult("ERROR: unknown tool $name", null, null, null)
     }

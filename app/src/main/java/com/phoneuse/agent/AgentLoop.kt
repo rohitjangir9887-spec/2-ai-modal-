@@ -141,6 +141,7 @@ class AgentLoop(
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
     /** Suspends while the run is paused by the user before beginning the next step. */
     private val awaitIfPaused: (suspend () -> Boolean)? = null,
+    private val backgroundOnly: Boolean = false,
 ) {
     private val helper = helperModel?.let { Helper(it, executor) }
 
@@ -148,7 +149,7 @@ class AgentLoop(
      * The tools offered to the main model: delegate whenever there is a helper. It stays listed after the helper
      * fails (it then answers with an error), so the tool list, and with it the prompt cache, never changes mid-run.
      */
-    private val tools = executor.specs.filter { it.name != "delegate" || helper != null }
+    private val tools = executor.specs.filter { (it.name != "delegate" || helper != null) && (!backgroundOnly || BackgroundMode.permits(it.name)) }
 
     /**
      * Runs one user [message] on top of the earlier conversation [history]. With [observeFirst] the current
@@ -203,6 +204,7 @@ class AgentLoop(
     ) {
         val input = ArrayList<InputItem>(history)
         note?.takeIf { it.isNotBlank() }?.let { input += InputItem.DeveloperText(it) }
+        if (backgroundOnly) input += InputItem.DeveloperText("Background-only task: use offered direct read-only tools; do not open apps, capture screens, or operate the phone UI. If unavailable, explain honestly.")
         input += InputItem.UserText(message, images)
         // Where the newest full screen tree is in the input and that screen; older ones are cut to a one-line digest.
         // Only results that carry a screen (ToolResult.screen) count, never text that merely looks like one.
@@ -233,7 +235,7 @@ class AgentLoop(
         // Apps whose tips were already looked up, and the device actions taken in each app (for a new tip).
         val tipped = HashSet<String>()
         val actions = LinkedHashMap<String, MutableList<String>>()
-        if (observeFirst) {
+        if (observeFirst && !backgroundOnly) {
             emit(AgentEvent.DeviceUse)
             deviceUsed = true
             val observed = executor.observe()
@@ -341,6 +343,7 @@ class AgentLoop(
                     forceTextOnlyMode = true
                     executor.disableScreenshots()
                     stripAllImagesFromInput(input)
+                    if (backgroundOnly) continue
                     if (!deviceUsed) {
                         emit(AgentEvent.DeviceUse)
                         deviceUsed = true
@@ -421,6 +424,11 @@ class AgentLoop(
             var ended = false
             var resumedDuringTurn = false
             for (call in turn.calls) {
+                if (backgroundOnly && !BackgroundMode.permits(call.name)) {
+                    input += call
+                    addOutput(InputItem.FunctionOutput(call.callId, "ERROR: blocked in background-only mode. Use direct read-only tools or explain the limitation."), null)
+                    continue
+                }
                 if (awaitIfPaused?.invoke() == true) resumedDuringTurn = true
                 if (resumedDuringTurn) {
                     input += call

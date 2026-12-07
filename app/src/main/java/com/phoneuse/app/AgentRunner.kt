@@ -671,6 +671,7 @@ class AgentRunner(
                 } else {
                     null
                 },
+                backgroundOnly = source == Source.APP && !suggested && com.phoneuse.agent.BackgroundMode.requested(text),
                 awaitIfPaused = run {
                     var seen = pauseGeneration.get()
                     suspend {

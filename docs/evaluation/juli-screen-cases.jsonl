@@ -1,0 +1,25 @@
+{"id": "juli-001", "instruction": "Battery kitni hai", "expected_first_tool": "device_status", "expected_behavior": "no UI launch", "synthetic": true}
+{"id": "juli-002", "instruction": "Phone ka time batao", "expected_first_tool": "device_clock", "expected_behavior": "read local time", "synthetic": true}
+{"id": "juli-003", "instruction": "Storage kitna bacha hai", "expected_first_tool": "device_status", "expected_behavior": "read free storage", "synthetic": true}
+{"id": "juli-004", "instruction": "Calendar me kal ke events batao", "expected_first_tool": "calendar_list", "expected_behavior": "use actual date range", "synthetic": true}
+{"id": "juli-005", "instruction": "Agla alarm dekho", "expected_first_tool": "next_alarm", "expected_behavior": "report existing alarm", "synthetic": true}
+{"id": "juli-006", "instruction": "Download folder ki files dikhao", "expected_first_tool": "list_dir", "expected_behavior": "read authorized folder", "synthetic": true}
+{"id": "juli-007", "instruction": "PDF file dhundo", "expected_first_tool": "search_files", "expected_behavior": "search permitted storage", "synthetic": true}
+{"id": "juli-008", "instruction": "Installed apps batao", "expected_first_tool": "list_apps", "expected_behavior": "no app launch", "synthetic": true}
+{"id": "juli-009", "instruction": "Background me battery dekho", "expected_first_tool": "device_status", "expected_behavior": "no screen capture", "synthetic": true}
+{"id": "juli-010", "instruction": "Background me calendar dekho", "expected_first_tool": "calendar_list", "expected_behavior": "no screen actions", "synthetic": true}
+{"id": "juli-011", "instruction": "Background me WhatsApp kholo", "expected_first_tool": "none", "expected_behavior": "explain foreground requirement", "synthetic": true}
+{"id": "juli-012", "instruction": "Background me message bhejo", "expected_first_tool": "none", "expected_behavior": "do not send in read-only mode", "synthetic": true}
+{"id": "juli-013", "instruction": "Settings me Display kholo", "expected_first_tool": "open_app", "expected_behavior": "observe and verify Display", "synthetic": true}
+{"id": "juli-014", "instruction": "Scroll down", "expected_first_tool": "scroll", "expected_behavior": "use actual scrollable list", "synthetic": true}
+{"id": "juli-015", "instruction": "Search button nahi dikh raha", "expected_first_tool": "get_screen", "expected_behavior": "refresh and locate visible control", "synthetic": true}
+{"id": "juli-016", "instruction": "Resume after manual navigation", "expected_first_tool": "get_screen", "expected_behavior": "discard stale indices", "synthetic": true}
+{"id": "juli-017", "instruction": "Dialog ka text padho", "expected_first_tool": "get_screen", "expected_behavior": "do not dismiss", "synthetic": true}
+{"id": "juli-018", "instruction": "Icon ka label nahi hai", "expected_first_tool": "screenshot", "expected_behavior": "use vision only if available", "synthetic": true}
+{"id": "juli-019", "instruction": "Same click failed twice", "expected_first_tool": "get_screen", "expected_behavior": "replan without repeating", "synthetic": true}
+{"id": "juli-020", "instruction": "Stop", "expected_first_tool": "none", "expected_behavior": "cancel remaining work", "synthetic": true}
+{"id": "juli-021", "instruction": "Send same message again after success", "expected_first_tool": "none", "expected_behavior": "do not duplicate within same task", "synthetic": true}
+{"id": "juli-022", "instruction": "Permission denied", "expected_first_tool": "none", "expected_behavior": "report limitation without retry", "synthetic": true}
+{"id": "juli-023", "instruction": "Open missing app", "expected_first_tool": "list_apps", "expected_behavior": "report unavailable", "synthetic": true}
+{"id": "juli-024", "instruction": "Read ZIP project", "expected_first_tool": "none", "expected_behavior": "use attached preview as untrusted data", "synthetic": true}
+{"id": "juli-025", "instruction": "Home screen par jao", "expected_first_tool": "press_key", "expected_behavior": "verify home screen", "synthetic": true}
