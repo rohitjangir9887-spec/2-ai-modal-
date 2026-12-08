@@ -94,13 +94,13 @@ class ModelFallbackManager(
                     if (e.status == 401 || e.status == 403) {
                         throw lastException
                     }
-                    // Context length overflow: do not burn quota retrying the exact same payload on same model.
-                    if (isContextOverflow(e)) {
-                        break
-                    }
-                    // Stream already sent partial tokens to the user: do not silently replay or double-act on same candidate.
+                    // Once the stream sends output, surface the failure and preserve the partial response.
                     if (e.afterOutput) {
                         throw lastException
+                    }
+                    // Try another candidate before sending the same oversized input to this one again.
+                    if (isContextOverflow(e)) {
+                        break
                     }
                     if (ModelErrorClassifier.isMultimodalRejection(e) || ModelErrorClassifier.isModelUnavailable(e) ||
                         e.status == 404 || e.status == 422

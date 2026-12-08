@@ -733,8 +733,8 @@ class AgentLoop(
         val status = e.status
         when {
             status == 401 || status == 403 -> throw Fail(e.message ?: tr("Authentication failed", "인증에 실패했어요"))
-            ModelErrorClassifier.isMultimodalRejection(e) -> throw MultimodalUnsupported(e)
-            ModelRetry.contextOverflow(e) -> throw Overflow(e)
+            !e.afterOutput && ModelErrorClassifier.isMultimodalRejection(e) -> throw MultimodalUnsupported(e)
+            !e.afterOutput && ModelRetry.contextOverflow(e) -> throw Overflow(e)
             else -> throw Fail(ModelRetry.message(e), e.code)
         }
     }

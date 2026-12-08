@@ -260,6 +260,21 @@ class NvidiaOrchestrationTest {
     }
 
     @Test
+    fun contextErrorAfterOutputCannotStartABackupModel() = runTest {
+        val manager = ModelFallbackManager(ModelHealthMonitor())
+        val requested = mutableListOf<String>()
+        val error = runCatching {
+            manager.execute(AgentRole.FAST, listOf("first", "second"), "test") { id ->
+                requested += id
+                throw ModelException(400, "Maximum context length exceeded", afterOutput = true)
+            }
+        }.exceptionOrNull() as ModelException
+        assertEquals(listOf("first"), requested)
+        assertTrue(error.afterOutput)
+        assertFalse(error.retryable)
+    }
+
+    @Test
     fun retryAfterBeyondTheWaitBudgetDoesNotRetryEarly() = runTest {
         val sleeps = mutableListOf<Long>()
         val manager = ModelFallbackManager(ModelHealthMonitor(), sleeper = { sleeps += it })
