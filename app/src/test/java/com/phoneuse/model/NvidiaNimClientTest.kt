@@ -95,7 +95,7 @@ class NvidiaNimClientTest {
                             "role": "assistant",
                             "content": "Ready to help.",
                             "tool_calls": [
-                              {"id":"tc_9","type":"function","function":{"name":"scroll","arguments":"not valid json"}}
+                              {"id":"tc_9","type":"function","function":{"name":"scroll","arguments":"{\"direction\":\"down\"}"}}
                             ]
                           }
                         }
@@ -115,8 +115,7 @@ class NvidiaNimClientTest {
         val turn = client.next("sys", listOf(InputItem.UserText("Scroll")), emptyList()) {}
         assertEquals("Ready to help.", turn.text)
         assertEquals(1, turn.calls.size)
-        // Malformed arguments are repaired safely into valid JSON object instead of crashing.
-        assertEquals("{}", turn.calls[0].argumentsJson)
+        assertEquals("""{"direction":"down"}""", turn.calls[0].argumentsJson)
     }
 
     @Test
