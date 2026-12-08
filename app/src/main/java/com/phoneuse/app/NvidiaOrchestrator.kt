@@ -120,7 +120,10 @@ object NvidiaOrchestrator {
     suspend fun testConnection(apiKey: String, http: OkHttpClient): NimConnectionResult = catalogLock.withLock {
         selectCatalogAccount(apiKey)
         health.resetAuthErrors()
-        val result = NvidiaNimClient.testConnection(apiKey, http)
+        val result = NvidiaNimClient.testConnection(
+            apiKey, http, fallbackProbeModel = registry.assignment(AgentRole.FAST).primaryModel,
+            isChatModel = ModelProviders::chatCapable,
+        )
         if (result.ok) {
             registry.updateDiscoveredCatalog(result.modelIds.filter(ModelProviders::chatCapable))
             nextCatalogRefreshMs = android.os.SystemClock.elapsedRealtime() + 15 * 60_000L

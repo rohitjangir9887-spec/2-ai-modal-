@@ -218,6 +218,19 @@ class NvidiaNimClientTest {
     }
 
     @Test
+    fun publicCatalogDoesNotVerifyAnInvalidKey() = runTest {
+        server.enqueue(MockResponse().setBody("""{"data":[{"id":"example/8b-chat"}]}"""))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"API key rejected"}}"""))
+        val result = NvidiaNimClient.testConnection("nvapi-invalid", http, server.url("/v1/").toString())
+        assertFalse(result.ok)
+        assertEquals(401, result.statusCode)
+        assertEquals("/v1/models", server.takeRequest().path)
+        val completion = server.takeRequest()
+        assertEquals("/v1/chat/completions", completion.path)
+        assertTrue(completion.body.readUtf8().contains("example/8b-chat"))
+    }
+
+    @Test
     fun aTextReplyDoesNotVerifyToolCalling() = runTest {
         repeat(2) { server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"OK"}}]}""")) }
         val report = NvidiaNimClient.probeModel(

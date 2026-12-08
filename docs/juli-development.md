@@ -4,7 +4,7 @@ JULI uses the existing Kotlin and Compose app under `com.phoneuse`. The agent lo
 
 ## NVIDIA model behavior
 
-Set the user's NVIDIA key in JULI Settings. JULI requests `/v1/models`, filters the chat catalog, and caches it for 15 minutes in the process. Automatic routing considers models listed for that account and skips known tool incompatibilities. Model defaults remain useful when the catalog cannot be loaded. Settings can run explicit probes against up to eight models. The tool probe requires an actual call to the diagnostic function. The app keeps NVIDIA requests on NVIDIA NIM and exposes connection and usage errors. The catalog does not establish account pricing, which depends on NVIDIA account terms.
+Set the user's NVIDIA key in JULI Settings. JULI requests `/v1/models`, filters the chat catalog, and caches it for 15 minutes in the process. Automatic routing considers models listed for that account and skips known tool incompatibilities. Model defaults remain useful when the catalog cannot be loaded. Test Connection verifies the key with a chat request because NVIDIA can serve the model listing without authenticating the key. Discovery can run explicit probes against up to eight models. The tool probe requires an actual call to the diagnostic function. The app keeps NVIDIA requests on NVIDIA NIM and exposes connection and usage errors. The catalog does not establish account pricing, which depends on NVIDIA account terms.
 
 ## Open-source projects reviewed
 

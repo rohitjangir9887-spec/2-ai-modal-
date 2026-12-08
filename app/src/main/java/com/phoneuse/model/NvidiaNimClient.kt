@@ -66,6 +66,7 @@ data class NimProbeReport(
     val unsupportedParams: Set<String> = emptySet(),
     val latencyMs: Long = 0L,
     val error: String? = null,
+    val statusCode: Int? = null,
 )
 
 /**
@@ -704,6 +705,7 @@ class NvidiaNimClient(
             http: OkHttpClient,
             baseUrl: String = DEFAULT_BASE_URL,
             fallbackProbeModel: String = NvidiaModelRegistry.FAST_PRIMARY,
+            isChatModel: (String) -> Boolean = { true },
         ): NimConnectionResult = withContext(Dispatchers.IO) {
             val start = System.currentTimeMillis()
             if (apiKey.isBlank()) {
@@ -714,34 +716,28 @@ class NvidiaNimClient(
                 )
             }
             try {
-                val models = listModels(apiKey, http, baseUrl)
-                val elapsed = (System.currentTimeMillis() - start).coerceAtLeast(1L)
-                if (models.isNotEmpty()) {
-                    NimConnectionResult(
-                        ok = true,
-                        statusCode = 200,
-                        discoveredCount = models.size,
-                        sampleModels = models.take(8),
-                        modelIds = models,
-                        latencyMs = elapsed,
-                        message = tr("Connected · ${models.size} models discovered", "연결됨 · 모델 ${models.size}개 확인"),
-                    )
+                val models = listModels(apiKey, http, baseUrl).filter(isChatModel)
+                // NVIDIA may serve the catalog without authenticating the bearer key.
+                val target = if (models.isEmpty() || fallbackProbeModel in models) {
+                    fallbackProbeModel
                 } else {
-                    // Catalog empty on proxy -> verify directly with a lightweight completion probe.
-                    val probe = probeModel(apiKey, fallbackProbeModel, http, baseUrl, testTools = false, testVision = false)
-                    val totalMs = (System.currentTimeMillis() - start).coerceAtLeast(1L)
-                    NimConnectionResult(
-                        ok = probe.chatOk,
-                        statusCode = if (probe.chatOk) 200 else null,
-                        discoveredCount = 0,
-                        latencyMs = totalMs,
-                        message = if (probe.chatOk) {
-                            tr("Connected via direct probe ($fallbackProbeModel)", "직접 테스트로 연결 확인 ($fallbackProbeModel)")
-                        } else {
-                            probe.error ?: tr("Connection failed", "연결 실패")
-                        },
-                    )
+                    models.firstOrNull { NvidiaModelRegistry.inferCapability(it).isFastTier } ?: models.first()
                 }
+                val probe = probeModel(apiKey, target, http, baseUrl, testTools = false)
+                val elapsed = (System.currentTimeMillis() - start).coerceAtLeast(1L)
+                NimConnectionResult(
+                    ok = probe.chatOk,
+                    statusCode = if (probe.chatOk) 200 else probe.statusCode,
+                    discoveredCount = models.size,
+                    sampleModels = models.take(8),
+                    latencyMs = elapsed,
+                    message = if (probe.chatOk) {
+                        tr("Chat verified with $target · ${models.size} listed", "$target 채팅 확인 · 모델 ${models.size}개")
+                    } else {
+                        probe.error ?: tr("Connection failed", "연결 실패")
+                    },
+                    modelIds = models,
+                )
             } catch (e: ModelException) {
                 val elapsed = (System.currentTimeMillis() - start).coerceAtLeast(1L)
                 NimConnectionResult(
@@ -787,6 +783,7 @@ class NvidiaNimClient(
                     chatOk = false,
                     latencyMs = (System.currentTimeMillis() - start).coerceAtLeast(1L),
                     error = SecretRedactor.redact(e.message ?: "HTTP ${e.status}", listOf(apiKey)),
+                    statusCode = e.status,
                 )
             }
             val latency = (System.currentTimeMillis() - start).coerceAtLeast(1L)
