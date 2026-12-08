@@ -104,6 +104,7 @@ fun MessageList(
     onOpenMemory: () -> Unit = {},
     /** The card the unfolded result pane shows (PaneCard.key); it is not repeated in the conversation. */
     paneCardKey: String? = null,
+    onEditRequest: ((ChatMessage) -> Unit)? = null,
 ) {
     val onCardAction = rememberCardActionRunner(onCardPrompt)
     // Prompt buttons work only on the newest card of their kind (CardStaleness).
@@ -120,7 +121,7 @@ fun MessageList(
         }
         items(messages.asReversed(), key = { it.id }) { m ->
             when (m.role) {
-                MessageRole.USER -> UserMessage(m)
+                MessageRole.USER -> UserMessage(m, onEditRequest)
                 MessageRole.ASSISTANT -> AssistantMessage(m, onCardAction, memoryIds, onForgetMemory, onOpenMemory, memoryTexts, onRestoreMemory, paneCardKey, superseded)
             }
         }
@@ -154,11 +155,18 @@ private val BubbleShape =RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bo
 
 /** A user message: its photos and files (if any) above the text bubble. */
 @Composable
-private fun UserMessage(m: ChatMessage) {
-    if (m.attachments.isEmpty()) return UserBubble(m.text)
+private fun UserMessage(m: ChatMessage, onEditRequest: ((ChatMessage) -> Unit)?) {
+    if (m.attachments.isEmpty() && onEditRequest == null) return UserBubble(m.text)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        UserAttachments(m.attachments)
-        if (m.text.isNotBlank()) UserBubble(m.text)
+        if (m.attachments.isNotEmpty()) UserAttachments(m.attachments)
+        if (m.text.isNotBlank()) {
+            UserBubble(m.text)
+            if (onEditRequest != null) {
+                TextButton(onClick = { onEditRequest(m) }) {
+                    Text(tr("Edit and resend", "편집 후 다시 보내기"), color = pu.textSub, fontSize = 12.sp)
+                }
+            }
+        }
     }
 }
 

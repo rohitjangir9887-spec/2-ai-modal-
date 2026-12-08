@@ -8,6 +8,8 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 ## [0.0.23]
 
+- Minimize the screen dock to a compact panel with Pause, Resume, Stop, and a Move button that switches edges.
+- Copy earlier user requests into the composer for editing and resending.
 - Keep queued task IDs through execution, record queued cancellations, and bind notification Stop actions to the displayed task.
 - Save visible partial replies after an interrupted turn. Link new task checkpoints to their original chat messages so users can review a request before sending it again.
 - Route NVIDIA requests from the discovered account catalog, check for a real tool call during capability probes, and prevent incomplete streams from dispatching actions.

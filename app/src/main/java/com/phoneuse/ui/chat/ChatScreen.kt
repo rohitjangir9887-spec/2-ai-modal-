@@ -238,6 +238,17 @@ fun ChatScreen(
                     onRestoreMemory = onRestoreMemory,
                     onOpenMemory = onOpenMemory,
                     paneCardKey = if (layout == ChatPaneLayout.BESIDE_RESULT) FoldLayoutPolicy.resultCard(messages)?.key else null,
+                    onEditRequest = if (running || progress) null else { message ->
+                        if (input.text.isBlank() && pending.isEmpty() && !attach.busy()) {
+                            onInput(TextFieldValue(message.text, TextRange(message.text.length)))
+                            focusRequest++
+                            if (message.attachments.isNotEmpty()) {
+                                Toast.makeText(context, tr("Reattach any files you want to send", "보낼 파일을 다시 첨부해 주세요"), Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            Toast.makeText(context, tr("Finish the current draft before editing an earlier request", "이전 요청을 편집하기 전에 현재 초안을 마무리해 주세요"), Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     // A card button that needs the agent sends its text as the next message here.
                     onCardPrompt = { text ->
                         if (!vm.sendCardPrompt(text)) Toast.makeText(context, tr("You can do that when the current task finishes", "지금 작업이 끝나면 할 수 있어요"), Toast.LENGTH_SHORT).show()

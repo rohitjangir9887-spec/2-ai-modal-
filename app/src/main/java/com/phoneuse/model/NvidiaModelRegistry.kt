@@ -62,7 +62,7 @@ data class NvidiaModelCapability(
 
     /** True if account listing doesn't explicitly exclude it and basic chat probe didn't fail. */
     fun isEligible(): Boolean {
-        if (listedInAccount == false && probedChat != true) return false
+        if (listedInAccount == false) return false
         if (probedChat == false) return false
         return true
     }

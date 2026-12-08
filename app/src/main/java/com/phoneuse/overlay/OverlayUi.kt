@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -38,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -171,6 +173,8 @@ fun DockContent(
     onPauseToggle: () -> Unit = {},
     onQueueSubmit: (DockCard?) -> Boolean = { false },
     onMinimizedChange: (Boolean) -> Unit = {},
+    onCompactChange: (Boolean) -> Unit = {},
+    onMoveCompact: () -> Unit = {},
 ) {
     val card = state.card
     if (card is DockCard.HandOff) {
@@ -189,6 +193,7 @@ fun DockContent(
     var queueMode by remember { mutableStateOf(false) }
     var panelState by remember { mutableStateOf(OverlayPanelState()) }
     val effectiveMinimized = panelState.isEffectivelyMinimized(card)
+    SideEffect { onCompactChange(effectiveMinimized) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
 
@@ -284,6 +289,7 @@ fun DockContent(
                     state = state,
                     panelState = panelState,
                     onToggleMinimized = { setMinimized(!panelState.minimized) },
+                    onMoveCompact = onMoveCompact,
                     onToggleLogsVisible = { panelState = panelState.toggleLogsVisible() },
                     onToggleLogsExpanded = { panelState = panelState.toggleLogsExpanded() },
                     onPauseToggle = {
@@ -352,6 +358,7 @@ private fun StatusHeader(
     state: AgentUiState,
     panelState: OverlayPanelState,
     onToggleMinimized: () -> Unit,
+    onMoveCompact: () -> Unit,
     onToggleLogsVisible: () -> Unit,
     onToggleLogsExpanded: () -> Unit,
     onPauseToggle: () -> Unit,
@@ -439,13 +446,30 @@ private fun StatusHeader(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (state.paused) tr("Resume", "재개") else tr("Pause · Use phone", "일시중지 · 폰 사용"),
+                        when {
+                            state.paused -> tr("Resume", "재개")
+                            minimized -> tr("Pause", "일시중지")
+                            else -> tr("Pause · Use phone", "일시중지 · 폰 사용")
+                        },
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (state.paused) c.accentText else c.text2,
                     )
                 }
                 Spacer(Modifier.width(6.dp))
+            }
+            if (minimized) {
+                Text(
+                    tr("Move", "이동"),
+                    Modifier.testTag("overlay_move_compact")
+                        .semantics { contentDescription = tr("Move task bubble to the opposite edge", "작업 버블을 반대쪽으로 이동") }
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(role = Role.Button, onClick = onMoveCompact)
+                        .padding(horizontal = 10.dp)
+                        .wrapContentHeight(Alignment.CenterVertically),
+                    color = c.text2, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                )
             }
             Row(
                 Modifier

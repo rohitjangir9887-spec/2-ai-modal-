@@ -777,7 +777,6 @@ private fun AppRoot(
                                     Toast.makeText(context, tr("Original request unavailable", "원래 요청을 찾을 수 없어요"), Toast.LENGTH_SHORT).show()
                                 }
                             }
-                            Unit
                         }
                     },
                     modifier = Modifier.widthIn(max = 640.dp),

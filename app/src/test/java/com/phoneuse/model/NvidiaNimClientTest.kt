@@ -247,6 +247,21 @@ class NvidiaNimClientTest {
     }
 
     @Test
+    fun malformedArgumentsCannotBecomeAnEmptyToolCall() = runTest {
+        server.enqueue(MockResponse().setBody(
+            """{"choices":[{"message":{"tool_calls":[{"id":"a","function":{"name":"press_key","arguments":"{invalid"}}]}}]}""",
+        ))
+        val client = NvidiaNimClient(
+            "test", ModelOptions("example/model", false, "low"), http, server.url("/v1/").toString(),
+            config = NimRequestConfig(streaming = false),
+        )
+        val failure = runCatching {
+            client.next("", listOf(InputItem.UserText("Go back")), emptyList())
+        }.exceptionOrNull() as ModelException
+        assertEquals(ModelFailure.BAD_RESPONSE, failure.failure)
+    }
+
+    @Test
     fun cancelsInFlightHttpCallWhenCoroutineCancelled() = runTest {
         server.enqueue(
             MockResponse()

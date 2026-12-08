@@ -79,6 +79,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     private var borderParams: WindowManager.LayoutParams? = null
     private var dockParams: WindowManager.LayoutParams? = null
     private var dockFitInsets = 0
+    private var dockCompact = false
+    private var compactAtTop = false
 
     @Volatile
     private var shown = false
@@ -118,6 +120,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         if (shown || isClosed) return@onMain
         shown = true
         minimized = false
+        dockCompact = false
+        compactAtTop = false
         closing = false
         owner.resume()
         try {
@@ -178,6 +182,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
                 onStop = { onStop() },
                 onPauseToggle = { onPauseToggle() },
                 onMinimizedChange = { minimized = it },
+                onCompactChange = ::setDockCompact,
+                onMoveCompact = ::moveCompactDock,
                 onSubmit = { card ->
                     shown && !closing && card == state.value.card && draft.submit { text ->
                         submitDockText(card, text, onCardResult, onSteer)
@@ -439,6 +445,38 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         applyState()
     }
 
+    private fun setDockCompact(compact: Boolean) {
+        if (dockCompact == compact) return
+        dockCompact = compact
+        dockParams?.let(::positionDock)
+        applyState()
+    }
+
+    private fun moveCompactDock() {
+        if (!dockCompact || state.value.card != null) return
+        compactAtTop = !compactAtTop
+        dockParams?.let(::positionDock)
+        applyState()
+    }
+
+    private fun positionDock(params: WindowManager.LayoutParams) {
+        if (handoffId != null) return
+        val compact = dockCompact && state.value.card == null
+        if (compact) {
+            val metrics = wm.currentWindowMetrics
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
+            )
+            val usableWidth = (metrics.bounds.width() - insets.left - insets.right).coerceAtLeast(1)
+            val density = service.resources.displayMetrics.density
+            params.width = minOf((COMPACT_DOCK_DP * density).roundToInt(), usableWidth)
+            params.gravity = (if (compactAtTop) Gravity.TOP else Gravity.BOTTOM) or Gravity.END
+        } else {
+            params.width = WindowManager.LayoutParams.MATCH_PARENT
+            params.gravity = Gravity.BOTTOM
+        }
+    }
+
     private fun setHandoff(id: Long?) {
         if (!shown || handoffId == id) return
         val params = dockParams ?: return
@@ -461,6 +499,8 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
             inputFocusable = false
             service.refreshIgnoredWindows()
             positionHandoff()
+        } else {
+            positionDock(params)
         }
         applyState()
     }
@@ -568,6 +608,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
 
     /** Re-applies layout params after a display change (fold/unfold, rotation). */
     private fun relayout() {
+        dockParams?.let(::positionDock)
         positionHandoff()
         blocker?.let { v -> blockerParams?.let { update(v, it) } }
         border?.let { v -> borderParams?.let { update(v, it) } }
@@ -615,6 +656,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         const val APPLIED_TIMEOUT_MS = 400L
         /** How long a touch mark stays on screen. */
         const val TOUCH_MARK_MS = 700L
+        private const val COMPACT_DOCK_DP = 304
         const val DOCK_BASE_FLAGS = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         val NonCancellableMain = Dispatchers.Main + kotlinx.coroutines.NonCancellable
     }

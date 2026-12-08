@@ -482,6 +482,7 @@ class NvidiaNimClient(
                     toolCall(elem as? JsonObject ?: return@forEachIndexed, pos)
                 }
             }
+            recordFinishReason(choice.string("finish_reason"))
             finished = true
             return turn()
         }
@@ -513,7 +514,11 @@ class NvidiaNimClient(
                     toolCall(element as? JsonObject ?: return@forEachIndexed, position)
                 }
             }
-            val reason = choice.string("finish_reason")
+            recordFinishReason(choice.string("finish_reason"))
+            return false
+        }
+
+        private fun recordFinishReason(reason: String?) {
             if (reason == "length" || reason == "content_filter") {
                 throw ModelException(
                     null, "NVIDIA stopped before completing the turn",
@@ -522,7 +527,6 @@ class NvidiaNimClient(
                 )
             }
             if (reason != null) finished = true
-            return false
         }
 
         private fun parseUsage(obj: JsonObject) {
@@ -563,13 +567,21 @@ class NvidiaNimClient(
 
         fun turn(): ModelTurn {
             val turn = turns.incrementAndGet()
-            val out = calls.values.filter { !it.name.isNullOrBlank() }.map { p ->
+            val out = calls.values.map { p ->
+                val name = p.name?.trim()?.takeIf(String::isNotBlank)
+                val arguments = decodeArgumentsJson(p.arguments.toString())
+                if (name == null || arguments == null) {
+                    throw ModelException(
+                        null, "NVIDIA returned an invalid tool call",
+                        afterOutput = hasText, retryable = !hasText, failure = ModelFailure.BAD_RESPONSE,
+                    )
+                }
                 val id = p.id ?: "call_" + UUID.randomUUID().toString().replace("-", "").take(24)
                 callTurn[id] = turn
                 InputItem.FunctionCall(
                     callId = id,
-                    name = p.name!!.trim(),
-                    argumentsJson = sanitizeArgumentsJson(p.arguments.toString()),
+                    name = name,
+                    argumentsJson = arguments,
                 )
             }
             return ModelTurn(
@@ -600,29 +612,19 @@ class NvidiaNimClient(
         private const val TINY_PNG_BASE64 =
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
 
-        /**
-         * Ensures streamed tool arguments remain valid JSON when possible; if the model emitted truncated or
-         * malformed JSON without a valid object, converts cleanly into a valid `{}` or preserves object text so
-         * ToolExecutor/ModelRetry can reject bad arguments predictably instead of crashing JSON parsers.
-         */
-        internal fun sanitizeArgumentsJson(raw: String): String {
+        /** Prior messages must use a JSON object in a tool-call arguments field. */
+        internal fun sanitizeArgumentsJson(raw: String): String = decodeArgumentsJson(raw) ?: "{}"
+
+        private fun decodeArgumentsJson(raw: String): String? {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return "{}"
             val parsed = runCatching { Json.parseToJsonElement(trimmed) }.getOrNull()
             if (parsed is JsonObject) return trimmed
-            // Handle double-encoded JSON string arguments emitted by some providers.
             if (parsed is JsonPrimitive && parsed.isString) {
                 val inner = runCatching { Json.parseToJsonElement(parsed.content) }.getOrNull()
                 if (inner is JsonObject) return inner.toString()
             }
-            // Attempt minimal closing brace recovery if truncated right before last brace.
-            if (trimmed.startsWith("{") && !trimmed.endsWith("}")) {
-                val candidate = "$trimmed}"
-                if (runCatching { Json.parseToJsonElement(candidate) }.getOrNull() is JsonObject) {
-                    return candidate
-                }
-            }
-            return "{}"
+            return null
         }
 
         /** Parses `retry-after-ms`, `Retry-After` (seconds or HTTP-date), and `x-ratelimit-reset-*`. */
