@@ -243,6 +243,39 @@ class NvidiaOrchestrationTest {
     }
 
     @Test
+    fun exhaustedNvidiaBudgetCannotRestartThroughTheOuterRetryLoop() = runTest {
+        val manager = ModelFallbackManager(ModelHealthMonitor(), maxRetriesPerCandidate = 0)
+        val requested = mutableListOf<String>()
+        val error = runCatching {
+            com.phoneuse.agent.ModelRetry.call {
+                manager.execute(AgentRole.FAST, listOf("first", "second"), "test") { id ->
+                    requested += id
+                    throw ModelException(503, "Service temporarily unavailable")
+                }
+            }
+        }.exceptionOrNull() as ModelException
+        assertEquals(503, error.status)
+        assertFalse(error.retryable)
+        assertEquals(listOf("first", "second"), requested)
+    }
+
+    @Test
+    fun retryAfterBeyondTheWaitBudgetDoesNotRetryEarly() = runTest {
+        val sleeps = mutableListOf<Long>()
+        val manager = ModelFallbackManager(ModelHealthMonitor(), sleeper = { sleeps += it })
+        var attempts = 0
+        val error = runCatching {
+            manager.execute(AgentRole.FAST, listOf("first"), "test") {
+                attempts++
+                throw ModelException(429, "Slow down", retryAfterMs = 60_000L)
+            }
+        }.exceptionOrNull() as ModelException
+        assertEquals(60_000L, error.retryAfterMs)
+        assertEquals(1, attempts)
+        assertTrue(sleeps.isEmpty())
+    }
+
+    @Test
     fun fallbackManagerRespectsRetryAfterBeforeRetrying() = runTest {
         val sleeps = mutableListOf<Long>()
         val health = ModelHealthMonitor()

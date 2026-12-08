@@ -88,7 +88,7 @@ class ModelFallbackManager(
                         retryAfterMs = e.retryAfterMs,
                         knownSecrets = knownSecrets,
                     )
-                    lastException = sanitizeException(e, knownSecrets)
+                    lastException = terminalException(e, knownSecrets)
 
                     // Authentication failures (401/403) apply to the account/key — fail fast, never retry or loop.
                     if (e.status == 401 || e.status == 403) {
@@ -108,16 +108,13 @@ class ModelFallbackManager(
                         // Model missing, disabled, or lacks multimodal capability -> skip straight to next candidate.
                         break
                     }
-                    if (!e.retryable && e.status != 404 && e.status != 429 && e.status !in 500..599) {
-                        // Bad model/request for this specific model -> fail over to backup immediately.
-                        break
-                    }
-
-                    val canRetrySame = attempt < maxRetries && (e.status == null || e.status == 429 || e.status in 500..599)
+                    val canRetrySame = e.retryable && attempt < maxRetries &&
+                        (e.status == null || e.status == 429 || e.status in 500..599)
                     if (!canRetrySame) break
 
-                    // On 429 with huge Retry-After when a backup exists, fail over right away instead of stalling the user.
                     val requestedWait = e.retryAfterMs
+                    // Respect the server's minimum delay. Try the next model when it exceeds our wait budget.
+                    if (requestedWait != null && requestedWait > maxBackoffMs) break
                     if (e.status == 429 && uniqueCandidates.size > 1 && (requestedWait == null || requestedWait > 4_000L)) {
                         break
                     }
@@ -128,7 +125,7 @@ class ModelFallbackManager(
                 }
             }
         }
-        throw lastException ?: ModelException(null, "All NVIDIA NIM candidate models failed")
+        throw lastException ?: ModelException(null, "All NVIDIA NIM candidate models failed", retryable = false)
     }
 
     internal fun computeDelayMs(attempt: Int, retryAfterMs: Long?): Long {
@@ -146,15 +143,16 @@ class ModelFallbackManager(
         return "context_length" in c || "context length" in m || "maximum context" in m
     }
 
-    private fun sanitizeException(e: ModelException, secrets: Collection<String>): ModelException {
+    // The agent loop must not repeat this entire fallback sequence after its budget is exhausted.
+    private fun terminalException(e: ModelException, secrets: Collection<String>): ModelException {
         val clean = SecretRedactor.redact(e.message ?: "Model error", secrets)
-        return if (clean == e.message) e else ModelException(
+        return if (clean == e.message && !e.retryable) e else ModelException(
             status = e.status,
             message = clean,
             retryAfterMs = e.retryAfterMs,
             code = e.code,
             afterOutput = e.afterOutput,
-            retryable = e.retryable,
+            retryable = false,
             failure = e.failure,
         )
     }

@@ -385,15 +385,17 @@ class AgentRunner(
         taskLogs.append(taskId, "Cancelled queued task")
     }
 
+    @Synchronized
     fun togglePause(): Boolean {
-        if (!running.value) return false
+        if (!running.value || finishing || stopRequested) return false
         val next = taskQueue.togglePaused()
         updatePausedState(next)
         return next
     }
 
+    @Synchronized
     fun setPaused(paused: Boolean): Boolean {
-        if (!running.value) return false
+        if (!running.value || finishing || stopRequested) return false
         val ok = taskQueue.setPaused(paused)
         if (ok) updatePausedState(paused)
         return ok
@@ -455,7 +457,6 @@ class AgentRunner(
         val queued = taskQueue.queuedTasks.value
         taskQueue.clearQueue()
         queued.forEach { markQueuedCancelled(it.id) }
-        taskQueue.setPaused(false)
         return job?.also { it.cancel() }
     }
 

@@ -7,6 +7,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ZipPreviewTest {
+    @Test fun omitsUppercaseEnvironmentFilesAndCredentialFolders() {
+        val file = File.createTempFile("preview-cred-", ".zip")
+        try {
+            ZipOutputStream(file.outputStream()).use { zip ->
+                for ((name, text) in listOf(
+                    ".ENV.yaml" to "omit uppercase",
+                    "credentials/config.json" to "omit folder",
+                    "nested\\.ENV.yaml" to "omit normalized",
+                    "docs/readme.md" to "keep public",
+                )) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(text.toByteArray())
+                    zip.closeEntry()
+                }
+            }
+            val preview = ZipPreview.read(file, 8000)
+            assertTrue(preview.contains("keep public"))
+            assertFalse(preview.contains("omit uppercase"))
+            assertFalse(preview.contains("omit folder"))
+            assertFalse(preview.contains("omit normalized"))
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun boundedReadOnlyPreview() {
         val file = File.createTempFile("preview-", ".zip")
         try {

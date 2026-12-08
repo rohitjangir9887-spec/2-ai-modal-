@@ -100,6 +100,38 @@ class TaskExecutionEngineTest {
     }
 
     @Test
+    fun inMemoryProgressCannotReopenCompletedCheckpoint() {
+        val store = TaskCheckpointStore()
+        val complete = TaskCheckpoint("task", 1L, "Check battery", TaskRunStatus.COMPLETED, stepCount = 3)
+        store.save(complete)
+        store.save(complete.copy(status = TaskRunStatus.PAUSED, stepCount = 1))
+        assertEquals(complete, store.get("task"))
+        assertEquals(listOf(complete), store.recent.value)
+    }
+
+    @Test
+    fun sqliteProgressCannotReopenCompletedCheckpoint() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { statement ->
+                SqliteTaskCheckpointBackend.CREATE_SQL.forEach { statement.execute(it) }
+            }
+            connection.prepareStatement(SqliteTaskCheckpointBackend.UPSERT_SQL).use { statement ->
+                for (status in listOf("COMPLETED", "PAUSED", "RUNNING")) {
+                    val params = listOf("task", 1L, "Check battery", status, 0, "", "", "", null, 1L, 2L, null)
+                    params.forEachIndexed { index, value -> statement.setObject(index + 1, value) }
+                    statement.executeUpdate()
+                }
+            }
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT status FROM task_checkpoints WHERE task_id='task'").use { row ->
+                    assertTrue(row.next())
+                    assertEquals("COMPLETED", row.getString("status"))
+                }
+            }
+        }
+    }
+
+    @Test
     fun sqliteMigrationPreservesVersionOneRows() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
             connection.createStatement().use { statement ->

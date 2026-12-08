@@ -22,7 +22,12 @@ object ZipPreview {
             val name = entryPath.take(240).replace(Regex("[\\p{Cntrl}]"), "?")
             output.append("\n--- ").append(name).append(" ---\n")
             if (item.isDirectory || !AttachmentStore.isText("", name)) continue
-            if (entryPath.substringAfterLast('/').let { it.startsWith(".env") || it.contains("secret", true) || it.contains("credential", true) }) {
+            val sensitivePath = entryPath.split('/').any { part ->
+                part.startsWith(".env", ignoreCase = true) ||
+                    part.contains("secret", ignoreCase = true) ||
+                    part.contains("credential", ignoreCase = true)
+            }
+            if (sensitivePath) {
                 output.append("[Potential credential file omitted]\n")
                 continue
             }

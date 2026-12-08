@@ -6,6 +6,12 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 - In a batch, the step right after a two-finger rotation or swipe checks screen capture again even when the screen looks unchanged, and a two-finger gesture makes one capture check before it starts instead of two.
 
+## [0.0.24]
+
+- Stop the agent loop from repeating NVIDIA's full fallback sequence when its retry budget runs out. Respect longer server cooldowns without retrying early.
+- Keep completed, failed, interrupted, and cancelled checkpoints terminal if a late Pause or progress event arrives.
+- Omit ZIP preview contents under credential-like filenames and folders regardless of case.
+
 ## [0.0.23]
 
 - Minimize the screen dock to a compact panel with Pause, Resume, Stop, and a Move button that switches edges.

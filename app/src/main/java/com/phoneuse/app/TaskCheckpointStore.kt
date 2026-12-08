@@ -58,6 +58,7 @@ class InMemoryTaskCheckpointBackend : TaskCheckpointBackend {
 
     override fun upsert(checkpoint: TaskCheckpoint) {
         map.compute(checkpoint.taskId) { _, previous ->
+            if (previous?.status?.isTerminal == true && !checkpoint.status.isTerminal) return@compute previous
             checkpoint.copy(
                 createdAtMs = previous?.createdAtMs ?: checkpoint.createdAtMs,
                 userMessageId = checkpoint.userMessageId ?: previous?.userMessageId,
@@ -98,13 +99,7 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
     override fun upsert(checkpoint: TaskCheckpoint) {
         try {
             writableDatabase.execSQL(
-                "INSERT INTO task_checkpoints(task_id, conversation_id, prompt, status, step_count, active_role, active_model, last_package, last_error, created_at, updated_at, user_message_id) " +
-                    "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-                    "ON CONFLICT(task_id) DO UPDATE SET " +
-                    "conversation_id=excluded.conversation_id, prompt=excluded.prompt, status=excluded.status, " +
-                    "step_count=excluded.step_count, active_role=excluded.active_role, active_model=excluded.active_model, " +
-                    "last_package=excluded.last_package, last_error=excluded.last_error, updated_at=excluded.updated_at, " +
-                    "user_message_id=COALESCE(excluded.user_message_id, task_checkpoints.user_message_id)",
+                UPSERT_SQL,
                 arrayOf<Any?>(
                     checkpoint.taskId,
                     checkpoint.conversationId,
@@ -209,6 +204,16 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
         const val DB_NAME = "task_checkpoints.db"
         const val VERSION = 2
         internal const val ADD_MESSAGE_ID_SQL = "ALTER TABLE task_checkpoints ADD COLUMN user_message_id INTEGER"
+        private val TERMINAL_STATUS_SQL = TaskRunStatus.entries.filter { it.isTerminal }.joinToString { "'${it.name}'" }
+        internal val UPSERT_SQL =
+            "INSERT INTO task_checkpoints(task_id, conversation_id, prompt, status, step_count, active_role, active_model, last_package, last_error, created_at, updated_at, user_message_id) " +
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                "ON CONFLICT(task_id) DO UPDATE SET " +
+                "conversation_id=excluded.conversation_id, prompt=excluded.prompt, status=excluded.status, " +
+                "step_count=excluded.step_count, active_role=excluded.active_role, active_model=excluded.active_model, " +
+                "last_package=excluded.last_package, last_error=excluded.last_error, updated_at=excluded.updated_at, " +
+                "user_message_id=COALESCE(excluded.user_message_id, task_checkpoints.user_message_id) " +
+                "WHERE task_checkpoints.status NOT IN ($TERMINAL_STATUS_SQL) OR excluded.status IN ($TERMINAL_STATUS_SQL)"
         val CREATE_SQL = listOf(
             "CREATE TABLE task_checkpoints (" +
                 "task_id TEXT PRIMARY KEY, " +
@@ -238,6 +243,7 @@ class TaskCheckpointStore(
     private val _recent = MutableStateFlow(backend.listRecent())
     val recent: StateFlow<List<TaskCheckpoint>> = _recent.asStateFlow()
 
+    @Synchronized
     fun save(checkpoint: TaskCheckpoint) {
         val secrets = knownSecrets()
         val scrubbed = checkpoint.copy(
@@ -250,12 +256,14 @@ class TaskCheckpointStore(
 
     fun get(taskId: String): TaskCheckpoint? = backend.get(taskId)
 
+    @Synchronized
     fun markActiveInterrupted(nowMs: Long = System.currentTimeMillis(), reason: String): Int {
         val changed = backend.markActiveInterrupted(nowMs, SecretRedactor.redact(reason, knownSecrets()))
         if (changed > 0) _recent.value = backend.listRecent()
         return changed
     }
 
+    @Synchronized
     fun clear() {
         backend.clear()
         _recent.update { emptyList() }
