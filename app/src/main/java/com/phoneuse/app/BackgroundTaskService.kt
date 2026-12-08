@@ -36,9 +36,7 @@ internal class BackgroundTaskService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val id = intent?.getStringExtra(EXTRA_TASK)
         if (intent?.action == STOP) {
-            if (id != null && taskId == id && AppGraph.runner.taskQueue.activeTask.value?.id == id) {
-                AppGraph.runner.stop()
-            }
+            if (id != null && taskId == id) AppGraph.runner.stopTask(id)
             if (taskId == null) stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -97,9 +95,7 @@ internal class BackgroundTaskService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        if (taskId != null && AppGraph.runner.taskQueue.activeTask.value?.id == taskId) {
-            AppGraph.runner.stop()
-        }
+        taskId?.let(AppGraph.runner::stopTask)
         stopSelf()
     }
 

@@ -12,6 +12,13 @@ object ZipPreview {
         while (entries.hasMoreElements() && count < 128 && output.length < limit - 256) {
             val item = entries.nextElement()
             count++
+            val entryPath = item.name.replace('\\', '/')
+            if (entryPath.startsWith('/') || entryPath.substringBefore('/').contains(':') ||
+                entryPath.split('/').any { it == ".." } || entryPath.any { it.isISOControl() }
+            ) {
+                output.append("\n[Unsafe archive path omitted]\n")
+                continue
+            }
             val name = item.name.take(240).replace(Regex("[\\p{Cntrl}]"), "?")
             output.append("\n--- ").append(name).append(" ---\n")
             if (item.isDirectory || !AttachmentStore.isText("", name)) continue

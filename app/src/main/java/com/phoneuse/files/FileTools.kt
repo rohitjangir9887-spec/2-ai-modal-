@@ -1,5 +1,8 @@
 package com.phoneuse.files
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileVisitResult
@@ -9,6 +12,7 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -101,6 +105,33 @@ class FileTools(
         }
         sb.append("\nmodified: ").append(formatTime(f.lastModified()))
         return sb.toString()
+    }
+
+    suspend fun sha256(path: String): String = withContext(Dispatchers.IO) {
+        val file = existingEntry(path).toPath()
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw FileToolException("a regular file is required")
+        }
+        val maxBytes = 128L * 1024 * 1024
+        try {
+            if (Files.size(file) > maxBytes) throw FileToolException("file exceeds the 128 MiB hash limit")
+            val digest = MessageDigest.getInstance("SHA-256")
+            Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS).use { input ->
+                val buffer = ByteArray(64 * 1024)
+                var bytes = 0L
+                while (true) {
+                    ensureActive()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    bytes += count
+                    if (bytes > maxBytes) throw FileToolException("file exceeds the 128 MiB hash limit")
+                    digest.update(buffer, 0, count)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        } catch (_: IOException) {
+            throw FileToolException("could not read the file for hashing")
+        }
     }
 
     fun mkdir(path: String): String {

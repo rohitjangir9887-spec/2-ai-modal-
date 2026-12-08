@@ -37,10 +37,14 @@ class ModelFallbackManager(
         candidates: List<String>,
         routeReason: String,
         knownSecrets: Collection<String> = emptyList(),
+        retryLimit: Int? = null,
         invoker: suspend (modelId: String) -> ModelTurn,
     ): ModelTurn {
         val uniqueCandidates = candidates.distinct()
-        require(uniqueCandidates.isNotEmpty()) { "Candidate list must not be empty" }
+        if (uniqueCandidates.isEmpty()) {
+            throw ModelException(422, "No eligible NVIDIA model for this request. Refresh the catalog or choose another model.", retryable = false)
+        }
+        val maxRetries = retryLimit ?: maxRetriesPerCandidate
 
         var lastException: ModelException? = null
         val primary = uniqueCandidates.first()
@@ -56,7 +60,7 @@ class ModelFallbackManager(
             )
 
             var attempt = 0
-            while (attempt <= maxRetriesPerCandidate) {
+            while (attempt <= maxRetries) {
                 val start = clock()
                 try {
                     val turn = invoker(candidate)
@@ -109,7 +113,7 @@ class ModelFallbackManager(
                         break
                     }
 
-                    val canRetrySame = attempt < maxRetriesPerCandidate && (e.status == null || e.status == 429 || e.status in 500..599)
+                    val canRetrySame = attempt < maxRetries && (e.status == null || e.status == 429 || e.status in 500..599)
                     if (!canRetrySame) break
 
                     // On 429 with huge Retry-After when a backup exists, fail over right away instead of stalling the user.

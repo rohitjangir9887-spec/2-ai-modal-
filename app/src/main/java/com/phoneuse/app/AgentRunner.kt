@@ -52,6 +52,7 @@ import com.phoneuse.model.OpenAiResponsesClient
 import com.phoneuse.service.PhoneUseAccessibilityService
 import com.phoneuse.ui.MainActivity
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -69,7 +70,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.cancelAndJoin
 import com.phoneuse.notify.NeedsOk
 import com.phoneuse.notify.Notifier
 import com.phoneuse.notify.UpdateThrottle
@@ -274,14 +274,26 @@ class AgentRunner(
         suggested: Boolean = false,
         /** No "already running" toast: a routine firing in the background defers its run by itself. */
         quiet: Boolean = source == Source.ROUTINE,
+    ): Boolean = startTask(
+        QueuedTask(conversationId = conversationId, prompt = text, source = source),
+        attachments, routine, suggested, quiet,
+    )
+
+    @Synchronized
+    private fun startTask(
+        task: QueuedTask,
+        attachments: List<Attachment> = emptyList(),
+        routine: RoutineRun? = null,
+        suggested: Boolean = false,
+        quiet: Boolean = true,
     ): Boolean {
+        val (taskId, conversationId, text, source) = task
         if (source == Source.ASSIST && PhoneUseAccessibilityService.instance?.overlay == null) {
             if (!quiet) toast(if (running.value) tr("Already running", "이미 실행 중이에요") else NO_SERVICE)
             return false
         }
         val files = source.allowed(attachments)
         var overlay: OverlaySession? = null
-        val taskId = java.util.UUID.randomUUID().toString()
         // Atomic: the slot is taken and the job published together, and an older run's completion frees the slot
         // only for its own job, so it can never free (or reset) this run while it is starting.
         val launched = runSlot.claim {
@@ -291,9 +303,9 @@ class AgentRunner(
             activeTaskId = taskId
             activeStepCount = 0
             _currentTask.value = text.trim()
-            taskQueue.tryAcquireActive(
-                QueuedTask(id = taskId, conversationId = conversationId, prompt = text.trim(), source = source),
-            )
+            if (taskQueue.activeTask.value?.id != taskId) {
+                check(taskQueue.tryAcquireActive(task.copy(prompt = text.trim())))
+            }
             val o = OverlaySession(
                 onStop = { stop() },
                 onSteer = { steer(it) },
@@ -321,21 +333,27 @@ class AgentRunner(
         }
         // The run's end, or a job cancelled before its body ever ran: reset state, release the overlay, free the slot.
         launched.invokeOnCompletion {
-            runSlot.release(launched) {
-                taskQueue.releaseActiveOnly()
-                started.releaseNow()
-                rawStream = ""
-                _streamingText.value = ""
-                _liveSteps.value = emptyList()
-                _liveSearches.value = 0
+            synchronized(this) {
+                val released = runSlot.release(launched) {
+                    if (launched.isCancelled && checkpoints.get(taskId)?.status == TaskRunStatus.QUEUED) {
+                        markQueuedCancelled(taskId)
+                    }
+                    taskQueue.releaseActiveOnly()
+                    started.releaseNow()
+                    rawStream = ""
+                    _streamingText.value = ""
+                    _liveSteps.value = emptyList()
+                    _liveSearches.value = 0
+                }
+                if (released && !stopRequested) startNextQueued()
             }
-            if (!stopRequested) startNextQueued()
         }
         launched.start()
         return true
     }
 
     /** Queues [text] cleanly behind any currently running task, or starts immediately if idle. */
+    @Synchronized
     fun queueTask(conversationId: Long?, text: String, source: Source = Source.APP): Boolean {
         val clean = text.trim()
         if (clean.isEmpty()) return false
@@ -355,13 +373,16 @@ class AgentRunner(
         return true
     }
 
+    @Synchronized
     fun cancelQueued(taskId: String): Boolean = taskQueue.cancelQueued(taskId).also { removed ->
-        if (removed) {
-            checkpoints.get(taskId)?.let { cp ->
-                checkpoints.save(cp.copy(status = TaskRunStatus.CANCELLED, updatedAtMs = System.currentTimeMillis()))
-            }
-            taskLogs.append(taskId, "Cancelled queued task")
+        if (removed) markQueuedCancelled(taskId)
+    }
+
+    private fun markQueuedCancelled(taskId: String) {
+        checkpoints.get(taskId)?.let { cp ->
+            checkpoints.save(cp.copy(status = TaskRunStatus.CANCELLED, updatedAtMs = System.currentTimeMillis()))
         }
+        taskLogs.append(taskId, "Cancelled queued task")
     }
 
     fun togglePause(): Boolean {
@@ -405,27 +426,37 @@ class AgentRunner(
     }
 
     private fun startNextQueued() {
-        val next = taskQueue.popNextIfIdle() ?: return
-        taskQueue.releaseActiveOnly()
-        scope.launch {
-            delay(150L)
-            send(next.conversationId, next.prompt, next.source, quiet = true)
+        while (true) {
+            val next = taskQueue.popNextIfIdle() ?: return
+            if (startTask(next)) return
+            taskQueue.releaseActiveOnly()
+            markQueuedCancelled(next.id)
         }
     }
 
     fun stop() {
-        stopRequested = true
-        taskQueue.clearQueue()
-        taskQueue.setPaused(false)
-        job?.cancel()
+        cancelCurrentAndQueued()
     }
 
-    /** Stops the run and waits until it has ended: its reply, memories and tips are written (or dropped) by then. */
+    @Synchronized
+    internal fun stopTask(taskId: String): Boolean {
+        if (taskQueue.activeTask.value?.id != taskId) return false
+        return cancelCurrentAndQueued() != null
+    }
+
+    /** Stops the run and waits for its cleanup before the caller proceeds. */
     suspend fun stopAndWait() {
+        cancelCurrentAndQueued()?.join()
+    }
+
+    @Synchronized
+    private fun cancelCurrentAndQueued(): Job? {
         stopRequested = true
+        val queued = taskQueue.queuedTasks.value
         taskQueue.clearQueue()
+        queued.forEach { markQueuedCancelled(it.id) }
         taskQueue.setPaused(false)
-        job?.cancelAndJoin()
+        return job?.also { it.cancel() }
     }
 
     fun steer(text: String): Boolean {
@@ -523,8 +554,16 @@ class AgentRunner(
                 }
             }
             // A conversation deleted meanwhile (retention, another screen): the run moves to a new one.
-            val id = storeUserMessage(firstId, text, attachments, source.messageIsThirdParty(routine, suggested, attachments))
+            val stored = storeUserMessage(firstId, text, attachments, source.messageIsThirdParty(routine, suggested, attachments))
+            val id = stored.conversationId
             st.conversation = id
+            checkpoints.save(
+                TaskCheckpoint(
+                    taskId = st.taskId, conversationId = id, prompt = text,
+                    status = TaskRunStatus.RUNNING,
+                    userMessageId = stored.messageId.takeIf { it != ChatRepository.NO_MESSAGE },
+                ),
+            )
             if (source == Source.ASSIST && !engage()) {
                 st.reply = msg.noService
                 toast(msg.noService)
@@ -580,11 +619,12 @@ class AgentRunner(
             val memoryNote = AgentPrompt.memoryNote(chosen, policy.inject)
             val title = chats.conversations().first().firstOrNull { it.id == id }?.title
             st.runTitle = title
-            st.progress = watchProgress(id, title ?: text)
+            st.progress = watchProgress(st.taskId, id, title ?: text)
             val queue = SteeringQueue()
             // Tools of connected services; a connector that fails is skipped, never the whole run.
+            val backgroundOnly = source == Source.APP && !suggested && com.phoneuse.agent.BackgroundMode.requested(text)
             val connectorTools = try {
-                connectors?.forRun()
+                if (backgroundOnly) null else connectors?.forRun()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -680,7 +720,7 @@ class AgentRunner(
                 } else {
                     null
                 },
-                backgroundOnly = source == Source.APP && !suggested && com.phoneuse.agent.BackgroundMode.requested(text),
+                backgroundOnly = backgroundOnly,
                 awaitIfPaused = run {
                     var seen = pauseGeneration.get()
                     suspend {
@@ -797,7 +837,7 @@ class AgentRunner(
     }
 
     /** Stores the run's user message; a conversation gone meanwhile is replaced by a new one, which the run follows. */
-    private suspend fun storeUserMessage(conversationId: Long, text: String, attachments: List<Attachment>, thirdParty: Boolean): Long {
+    private suspend fun storeUserMessage(conversationId: Long, text: String, attachments: List<Attachment>, thirdParty: Boolean): StoredUserMessage {
         val stored = ConversationStart.storeUserMessage(
             chats, conversationId, Attachment.title(text, attachments, TITLE_CHARS), text, attachments, thirdParty,
         )
@@ -805,7 +845,7 @@ class AgentRunner(
             Log.w(TAG, "conversation gone; the run continues in a new one")
             _activeConversation.value = stored.conversationId
         }
-        return stored.conversationId
+        return stored
     }
 
     /** One run's state, filled in by [runBody] and read by run()'s end; fields, not locals of the very large body. */
@@ -887,7 +927,7 @@ class AgentRunner(
         e.overlay.releaseTouches()
         endProgress(e.progress)
         val id = e.conversation
-        val answer = e.reply
+        val answer = replyWithPartial(e.reply, _streamingText.value, e.outcome)
         // Not on the "Stopped" reply of a Stop that came just after the failure.
         val usageLimit = !e.cancelled && e.failureCode == ModelException.PLAN_USAGE_LIMIT
         if (e.outcome == RunOutcome.FINISHED) liftPlanPause()
@@ -1095,7 +1135,7 @@ class AgentRunner(
     }
 
     /** The provider and sign-in the settings choose, or null when it has nothing configured (signed out, no key). */
-    internal suspend fun resolveBackend(): ModelBackend? = settings.chosenBackend(planAuth)
+    internal suspend fun resolveBackend(): ModelBackend? = settings.chosenBackend(planAuth, http)
 
     /** Whether automatic requests stay off the server for now, after the plan's usage limit. */
     internal suspend fun planPaused(): Boolean =
@@ -1146,7 +1186,7 @@ class AgentRunner(
      * step count and Stop. Throttled ([UpdateThrottle]): never for a quick answer, at most once per
      * [PROGRESS_EVERY_MS], and taken away while the app is in front; the run's end cancels it.
      */
-    private fun watchProgress(conversationId: Long, title: String): Job = scope.launch {
+    private fun watchProgress(taskId: String, conversationId: Long, title: String): Job = scope.launch {
         val throttle = UpdateThrottle(SystemClock.elapsedRealtime(), PROGRESS_FIRST_MS, PROGRESS_EVERY_MS)
         val startedAt = System.currentTimeMillis()
         val writing = _streamingText.map { it.isNotEmpty() }.distinctUntilChanged()
@@ -1166,7 +1206,7 @@ class AgentRunner(
                 }
                 val wait = throttle.waitFor(line, SystemClock.elapsedRealtime()) ?: return@collectLatest
                 delay(wait)
-                if (Notifier.progress(context, conversationId, title, line.text, line.steps, startedAt)) {
+                if (Notifier.progress(context, taskId, conversationId, title, line.text, line.steps, startedAt)) {
                     throttle.posted(line, SystemClock.elapsedRealtime())
                 }
             } catch (e: CancellationException) {

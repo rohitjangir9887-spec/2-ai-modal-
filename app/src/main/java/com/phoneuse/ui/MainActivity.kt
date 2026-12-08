@@ -717,7 +717,17 @@ private fun AppRoot(
         when (screen) {
             Screen.TASK_DETAILS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
                 val recentCheckpoints by AppGraph.checkpoints.recent.collectAsState()
-                val currentTask = recentCheckpoints.firstOrNull() ?: TaskCheckpoint(
+                val activeTask by AppGraph.runner.taskQueue.activeTask.collectAsState()
+                val activeCheckpoint = activeTask?.let { active ->
+                    recentCheckpoints.firstOrNull { it.taskId == active.id } ?: TaskCheckpoint(
+                        taskId = active.id,
+                        conversationId = active.conversationId ?: 0L,
+                        prompt = com.phoneuse.security.SecretRedactor.redact(active.prompt).take(320),
+                        status = TaskRunStatus.RUNNING,
+                        createdAtMs = active.enqueuedAtMs,
+                    )
+                }
+                val currentTask = activeCheckpoint ?: recentCheckpoints.firstOrNull() ?: TaskCheckpoint(
                     taskId = "idle",
                     conversationId = current ?: 0L,
                     prompt = tr("No active task", "진행 중인 작업 없음"),
@@ -741,17 +751,33 @@ private fun AppRoot(
                 }
                 TaskDetailsDashboard(
                     task = currentTask,
-                    logs = logs,
-                    steps = timelineSteps,
+                    logs = logs.filter { it.taskId == currentTask.taskId },
+                    steps = if (activeCheckpoint != null) timelineSteps else emptyList(),
                     onPause = { vm.pause() },
                     onResume = { vm.resume() },
                     onStop = { vm.stop() },
                     onBack = { screen = Screen.CHAT },
-                    onRetry = {
-                        val prompt = currentTask.prompt
-                        if (prompt.isNotBlank()) {
-                            screen = Screen.CHAT
-                            vm.send(prompt)
+                    onRetry = currentTask.userMessageId?.let { messageId ->
+                        {
+                            scope.launch {
+                                val id = currentTask.conversationId
+                                val message = AppGraph.chats.messages(id).first().firstOrNull { it.id == messageId }
+                                if (message != null && message.text.isNotBlank()) {
+                                    val draft = ConversationDrafts.state(id)
+                                    if (draft.value.text.isBlank()) draft.value = TextFieldValue(message.text)
+                                    vm.select(id)
+                                    screen = Screen.CHAT
+                                    val hint = if (draft.value.text != message.text) {
+                                        tr("This chat already has a draft. The original request is in the conversation.", "작성 중인 메시지가 있어요. 원래 요청은 대화에 있어요.")
+                                    } else if (message.attachments.isNotEmpty()) {
+                                        tr("Review the request and reattach any required files before sending.", "요청을 확인하고 필요한 파일을 다시 첨부해 주세요.")
+                                    } else null
+                                    hint?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                                } else {
+                                    Toast.makeText(context, tr("Original request unavailable", "원래 요청을 찾을 수 없어요"), Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            Unit
                         }
                     },
                     modifier = Modifier.widthIn(max = 640.dp),

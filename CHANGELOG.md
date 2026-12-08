@@ -6,6 +6,14 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 - In a batch, the step right after a two-finger rotation or swipe checks screen capture again even when the screen looks unchanged, and a two-finger gesture makes one capture check before it starts instead of two.
 
+## [0.0.23]
+
+- Keep queued task IDs through execution, record queued cancellations, and bind notification Stop actions to the displayed task.
+- Save visible partial replies after an interrupted turn. Link new task checkpoints to their original chat messages so users can review a request before sending it again.
+- Route NVIDIA requests from the discovered account catalog, check for a real tool call during capability probes, and prevent incomplete streams from dispatching actions.
+- Add public GitHub repository and issue lookup, Open Library search, CSV inspection, and SHA-256 file checksums. Omit unsafe paths from ZIP previews.
+- Add a reproducible 500-case offline tool evaluation corpus covering English, Hindi, and Hinglish prompts.
+
 ## [0.0.22]
 
 - Dedicated labeled Minimize / Expand controls on the live dock; controls wrap on narrow screens and Pause compacts the dock for manual phone use. Urgent confirmations remain visible.

@@ -298,7 +298,7 @@ object Notifier {
      * The run in progress, while the app is not in front: the task's title, the step it is on (the overlay's
      * progress lines), an indeterminate bar, the time since it started, and Stop. Silent; updated in place.
      */
-    fun progress(context: Context, conversationId: Long?, title: String, line: String, steps: Int, startedAtWall: Long): Boolean {
+    fun progress(context: Context, taskId: String, conversationId: Long?, title: String, line: String, steps: Int, startedAtWall: Long): Boolean {
         if (!canPost(context)) return false
         val builder = builder(context, Channel.PROGRESS)
             .setContentTitle(NotifyText.title(title, tr("Working", "작업 중")))
@@ -314,7 +314,9 @@ object Notifier {
             .addAction(
                 Notification.Action.Builder(
                     null as Icon?, tr("Stop", "중단"),
-                    broadcast(context, NotifyActionReceiver.ACTION_STOP, "run", mutable = false) { },
+                    broadcast(context, NotifyActionReceiver.ACTION_STOP, taskId, mutable = false) {
+                        putExtra(NotifyActionReceiver.EXTRA_TASK_ID, taskId)
+                    },
                 ).build(),
             )
         return post(context, TAG_PROGRESS, 0, builder.build())

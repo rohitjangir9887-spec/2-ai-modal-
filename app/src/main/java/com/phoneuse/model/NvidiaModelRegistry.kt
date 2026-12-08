@@ -126,7 +126,7 @@ class NvidiaModelRegistry {
         discoveredModels = listedIds.distinct()
         val listedSet = discoveredModels.toSet()
         for ((id, cur) in capabilities) {
-            capabilities[id] = cur.copy(listedInAccount = id in listedSet)
+            capabilities[id] = cur.copy(listedInAccount = if (listedSet.isEmpty()) null else id in listedSet)
         }
         for (id in discoveredModels) {
             val existing = capabilities[id]

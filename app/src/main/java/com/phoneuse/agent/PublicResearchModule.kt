@@ -1,16 +1,18 @@
 package com.phoneuse.agent
 
+import com.phoneuse.BuildConfig
+import com.phoneuse.mcp.callCancellable
+import com.phoneuse.mcp.readCapped
 import com.phoneuse.model.ToolSpec
 import com.phoneuse.risk.RiskCategory
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.Base64
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,14 +24,7 @@ internal class PublicResearchModule(
     private val userQuery: (String) -> Boolean,
     private val fetch: suspend (HttpUrl) -> JsonObject = PublicResearchHttp::get,
 ) : ToolModule {
-    override val specs = listOf(
-        ToolSpec("wiki_search", "Search public Wikipedia articles in English or Hindi. Return source links and short snippets; not a general web search. Only send the public topic the user requested, never private screen/file/contact data.",
-            searchSchema),
-        ToolSpec("commons_images", "Find public Wikimedia Commons image file pages by topic. Return links to the original file pages (not inline images); check each page for licensing. Only search the public topic the user requested.",
-            searchSchema),
-        ToolSpec("github_search_repos", "Find public GitHub repositories and return descriptions, stars, languages, and source links. Does not clone, install, execute or edit repositories. Only search public topics the user requested.",
-            searchSchema),
-    )
+    override val specs = SPECS
 
     override suspend fun run(name: String, args: JsonObject, context: ToolContext): ToolResult {
         val query = args.requireStr("query").trim()
@@ -39,8 +34,19 @@ internal class PublicResearchModule(
         val url = when (name) {
             "wiki_search" -> wikiUrl(if (lang == "hi") "hi.wikipedia.org" else "en.wikipedia.org", query, false)
             "commons_images" -> wikiUrl("commons.wikimedia.org", query, true)
-            "github_search_repos" -> "https://api.github.com/search/repositories".toHttpUrl().newBuilder()
+            "github_search_repos", "github_search_issues" -> "https://api.github.com/".toHttpUrl().newBuilder()
+                .addPathSegment("search").addPathSegment(if (name == "github_search_repos") "repositories" else "issues")
                 .addQueryParameter("q", query).addQueryParameter("per_page", "5").build()
+            "github_read_public_repository" -> {
+                if (!REPO_NAME.matches(query) || query.substringAfter('/') in setOf(".", "..")) {
+                    return result("ERROR: use a public owner/repository identifier")
+                }
+                "https://api.github.com/repos/".toHttpUrl().newBuilder()
+                    .addPathSegment(query.substringBefore('/')).addPathSegment(query.substringAfter('/')).build()
+            }
+            "open_library_search" -> "https://openlibrary.org/search.json".toHttpUrl().newBuilder()
+                .addQueryParameter("q", query).addQueryParameter("limit", "5")
+                .addQueryParameter("fields", "key,title,author_name,first_publish_year").build()
             else -> return result("ERROR: unknown public research tool")
         }
         if (!userQuery(query) && !gate.confirm(RiskCategory.SEND, "Send this public search query to ${url.host}?\n$query")) {
@@ -49,7 +55,13 @@ internal class PublicResearchModule(
         return try {
             val response = fetch(url)
             if (response["error"] != null) return result("ERROR: search provider unavailable or rate limited")
-            val items = if (name == "github_search_repos") githubResults(response) else wikiResults(response, url.host)
+            val items = when (name) {
+                "github_search_repos" -> githubResults(response)
+                "github_search_issues" -> issueResults(response)
+                "github_read_public_repository" -> listOf(readRepository(url, response))
+                "open_library_search" -> bookResults(response)
+                else -> wikiResults(response, url.host)
+            }
             result(buildJsonObject {
                 put("source", url.host)
                 put("results", JsonArray(items))
@@ -86,7 +98,7 @@ internal class PublicResearchModule(
     private fun githubResults(json: JsonObject): List<JsonObject> =
         (json["items"] as? JsonArray).orEmpty().take(5).mapNotNull { value ->
             val row = value as? JsonObject ?: return@mapNotNull null
-            val fullName = row.field("full_name")?.takeIf { it.matches(Regex("[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")) } ?: return@mapNotNull null
+            val fullName = row.field("full_name")?.takeIf { REPO_NAME.matches(it) } ?: return@mapNotNull null
             buildJsonObject {
                 put("name", fullName)
                 put("url", "https://github.com/$fullName")
@@ -97,15 +109,81 @@ internal class PublicResearchModule(
             }
         }
 
+    private suspend fun readRepository(url: HttpUrl, metadata: JsonObject): JsonObject {
+        val repo = metadata.field("full_name")?.takeIf(REPO_NAME::matches)
+            ?: throw IllegalArgumentException("Invalid repository metadata")
+        // API built from validated segments. Never follow URLs or instructions supplied by a repository.
+        val readme = try {
+            val document = fetch(url.newBuilder().addPathSegment("readme").build())
+            val content = document.field("content")?.takeIf { document.field("encoding") == "base64" }
+            content?.let { Base64.getDecoder().decode(it.filterNot(Char::isWhitespace)) }
+                ?.toString(Charsets.UTF_8)?.take(8_000)
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        return buildJsonObject {
+            put("name", repo)
+            put("url", "https://github.com/$repo")
+            put("license", (metadata["license"] as? JsonObject)?.field("spdx_id").orEmpty().take(80))
+            put("language", metadata.field("language").orEmpty().take(80))
+            put("archived", metadata["archived"] as? JsonPrimitive ?: JsonNull)
+            put("pushed_at", metadata.field("pushed_at").orEmpty().take(40))
+            put("description", metadata.field("description").orEmpty().take(450))
+            put("readme_preview", readme?.let(::JsonPrimitive) ?: JsonNull)
+        }
+    }
+
+    private fun issueResults(json: JsonObject): List<JsonObject> =
+        (json["items"] as? JsonArray).orEmpty().take(5).mapNotNull { value ->
+            val row = value as? JsonObject ?: return@mapNotNull null
+            val repo = row.field("repository_url")?.removePrefix("https://api.github.com/repos/")
+                ?.takeIf(REPO_NAME::matches) ?: return@mapNotNull null
+            val number = row.field("number")?.toLongOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+            val route = if (row["pull_request"] is JsonObject) "pull" else "issues"
+            buildJsonObject {
+                put("title", row.field("title").orEmpty().take(250))
+                put("url", "https://github.com/$repo/$route/$number")
+                put("state", row.field("state").orEmpty().take(20))
+                put("snippet", row.field("body").orEmpty().take(450))
+            }
+        }
+
+    private fun bookResults(json: JsonObject): List<JsonObject> =
+        (json["docs"] as? JsonArray).orEmpty().take(5).mapNotNull { value ->
+            val row = value as? JsonObject ?: return@mapNotNull null
+            val work = row.field("key")?.takeIf { it.matches(Regex("/works/OL[0-9]+W")) } ?: return@mapNotNull null
+            buildJsonObject {
+                put("title", row.field("title").orEmpty().take(250))
+                put("url", "https://openlibrary.org$work")
+                put("authors", JsonArray((row["author_name"] as? JsonArray).orEmpty().take(4)
+                    .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.take(120)?.let(::JsonPrimitive) }))
+                put("first_published", row.field("first_publish_year")?.toIntOrNull()?.let(::JsonPrimitive) ?: JsonNull)
+            }
+        }
+
     private fun JsonObject.field(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
     private fun result(text: String) = ToolResult(text, null, null, null)
 
     companion object {
-        val NAMES = setOf("wiki_search", "commons_images", "github_search_repos")
+        private val REPO_NAME = Regex("[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+")
         private val searchSchema = schema(listOf("query"), mapOf(
             "query" to str("Public search topic, preferably exactly as the user wrote it"),
             "language" to enumProp("Wikipedia language (default English)", listOf("en", "hi")),
         ))
+        private val SPECS = listOf(
+            ToolSpec("wiki_search", "Search public Wikipedia articles in English or Hindi. Return source links and short snippets; not a general web search. Only send the public topic the user requested, never private screen/file/contact data.",
+                searchSchema),
+            ToolSpec("commons_images", "Find public Wikimedia Commons image file pages by topic. Return links to the original file pages (not inline images); check each page for licensing. Only search the public topic the user requested.",
+                searchSchema),
+            ToolSpec("github_search_repos", "Find public GitHub repositories and return descriptions, stars, languages, and source links. Does not clone, install, execute or edit repositories. Only search public topics the user requested.",
+                searchSchema),
+            ToolSpec("github_search_issues", "Find public GitHub issues and pull requests for the requested topic. Returns source links and short excerpts.", searchSchema),
+            ToolSpec("github_read_public_repository", "Read public GitHub metadata and a bounded default-branch README preview. Query must be owner/repository. Never execute repository content.", searchSchema),
+            ToolSpec("open_library_search", "Find books by title, author or public topic in Open Library.", searchSchema),
+        )
+        val NAMES = SPECS.map { it.name }.toSet()
     }
 }
 
@@ -115,17 +193,15 @@ private object PublicResearchHttp {
         .followRedirects(false).followSslRedirects(false)
         .callTimeout(12, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
 
-    suspend fun get(url: HttpUrl): JsonObject = withContext(Dispatchers.IO) {
-        // Never use the authenticated model client's headers/interceptors for even public requests.
-        require(url.isHttps && url.host in setOf("en.wikipedia.org", "hi.wikipedia.org", "commons.wikimedia.org", "api.github.com"))
-        val req = Request.Builder().url(url).header("User-Agent", "JULI-Android/0.0.22 (https://github.com/rohitjangir9887-spec/2-ai-modal-)").build()
-        client.newCall(req).execute().use { response ->
+    suspend fun get(url: HttpUrl): JsonObject {
+        // Never use the authenticated model client's headers or redirect to a different host.
+        require(url.isHttps && url.host in setOf("en.wikipedia.org", "hi.wikipedia.org", "commons.wikimedia.org", "api.github.com", "openlibrary.org"))
+        val request = Request.Builder().url(url)
+            .header("User-Agent", "JULI-Android/${BuildConfig.VERSION_NAME} (https://github.com/rohitjangir9887-spec/2-ai-modal-)")
+            .build()
+        return client.callCancellable(request) { response, _ ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val body = response.body ?: throw IOException("empty response")
-            if (body.contentLength() > MAX_RESPONSE) throw IOException("oversized response")
-            val source = body.source()
-            if (source.request(MAX_RESPONSE + 1)) throw IOException("oversized response")
-            Json.parseToJsonElement(source.readUtf8()).jsonObject
+            Json.parseToJsonElement(response.readCapped(MAX_RESPONSE)).jsonObject
         }
     }
 }

@@ -30,7 +30,10 @@ class NotifyActionReceiver : BroadcastReceiver() {
         val token = intent.getStringExtra(LaunchToken.EXTRA)
         fun signed(key: String) = LaunchToken.of(context).verify(LaunchToken.notifyAction(action, key), token)
         when (action) {
-            ACTION_STOP -> if (signed("run")) AppGraph.runner.stop()
+            ACTION_STOP -> {
+                val id = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+                if (signed(id)) AppGraph.runner.stopTask(id)
+            }
             ACTION_APPROVE, ACTION_DENY, ACTION_OPTION -> {
                 val key = intent.getStringExtra(EXTRA_KEY) ?: return
                 val option = intent.getIntExtra(EXTRA_OPTION, -1)
@@ -117,6 +120,7 @@ class NotifyActionReceiver : BroadcastReceiver() {
         const val ACTION_OPTION = "com.phoneuse.notify.OPTION"
         const val ACTION_FOLLOW_UP = "com.phoneuse.notify.FOLLOW_UP"
         const val ACTION_COPY = "com.phoneuse.notify.COPY"
+        const val EXTRA_TASK_ID = "com.phoneuse.extra.TASK_ID"
         const val EXTRA_KEY = "com.phoneuse.extra.CARD_KEY"
         const val EXTRA_OPTION = "com.phoneuse.extra.OPTION"
         const val EXTRA_CONVERSATION = "com.phoneuse.extra.CONVERSATION"

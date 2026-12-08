@@ -141,7 +141,7 @@ object ModelProviders {
             when (mode) {
                 AuthMode.CLAUDE -> ClaudeClient.listModels(ClaudeClient.sdkClient(apiKey))
                 AuthMode.GROK, AuthMode.GEMINI -> ChatCompletionsClient.listModels(endpoint(mode)!!, apiKey, http).filter(::chatCapable)
-                AuthMode.NVIDIA -> NvidiaNimClient.listModels(apiKey, http, NVIDIA_BASE_URL).filter(::chatCapable)
+                AuthMode.NVIDIA -> NvidiaOrchestrator.refreshCatalog(apiKey, http)
                 AuthMode.COMPATIBLE -> ChatCompletionsClient.listModels(compatibleEndpoint(baseUrl), apiKey, http).filter(::chatCapable)
                 // [apiKey] is the plan sign-in's access token: the account's own catalog, in the server's order.
                 AuthMode.CHATGPT -> com.phoneuse.auth.PlanModels.list(http, apiKey)

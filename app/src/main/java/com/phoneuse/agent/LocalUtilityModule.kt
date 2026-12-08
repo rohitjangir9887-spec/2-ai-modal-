@@ -1,5 +1,6 @@
 package com.phoneuse.agent
 
+import com.phoneuse.files.CsvPreview
 import com.phoneuse.model.ToolSpec
 import java.math.BigDecimal
 import java.math.MathContext
@@ -72,11 +73,19 @@ internal class LocalUtilityModule : ToolModule {
                 checkJsonDepth(text)
                 val value = Json.parseToJsonElement(text)
                 require(strictPrimitives(value))
-                val pretty = Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), value)
+                val pretty = prettyJson.encodeToString(JsonElement.serializer(), value)
                 buildJsonObject {
                     put("valid", true)
                     if (pretty.length <= MAX_TEXT) put("formatted", pretty)
                     else put("note", "Valid JSON; formatted output is too long")
+                }
+            }
+            "csv_inspect" -> {
+                val csv = CsvPreview.parse(args.boundedText())
+                buildJsonObject {
+                    put("rows", csv.rows)
+                    put("columns", csv.columns)
+                    put("sample", JsonArray(csv.sample.map { row -> JsonArray(row.map(::JsonPrimitive)) }))
                 }
             }
             "sha256_text" -> {
@@ -172,6 +181,7 @@ internal class LocalUtilityModule : ToolModule {
     companion object {
         private const val MAX_TEXT = 12000
         private val MC = MathContext.DECIMAL128
+        private val prettyJson = Json { prettyPrint = true }
         private val DECIMAL = Regex("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")
         private val JSON_NUMBER = Regex("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
         private fun strictPrimitives(value: JsonElement): Boolean = when (value) {
@@ -258,6 +268,7 @@ internal class LocalUtilityModule : ToolModule {
             spec("timezone_convert", "Convert an unambiguous local date-time between IANA time zones.", "local_time" to str("ISO local date-time"), "from_zone" to str("IANA zone, e.g. Asia/Kolkata"), "to_zone" to str("IANA zone, e.g. UTC")),
             spec("text_stats", "Count Unicode characters, words, lines and UTF-8 bytes.", "text" to text),
             spec("json_check", "Validate and pretty-print supplied JSON locally.", "text" to text),
+            spec("csv_inspect", "Inspect supplied CSV with consistent columns, counting all rows including the header and previewing up to five rows. Formula fields are plain text.", "text" to text),
             spec("sha256_text", "Compute SHA-256 digest of supplied non-secret UTF-8 text.", "text" to text),
             spec("clean_lines", "Trim lines, drop empty lines and exact duplicates; optionally sort.", "text" to text, "sort" to prop("boolean", "Sort alphabetically"), required = listOf("text")),
             spec("number_stats", "Calculate count, sum, mean, median, minimum and maximum of a list of 1-256 decimal numbers.", "values" to arr(num())),

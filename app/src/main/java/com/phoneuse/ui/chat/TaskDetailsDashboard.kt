@@ -187,7 +187,7 @@ fun TaskDetailsDashboard(
                             ControlButton(tr("Stop", "중지"), PuIcons.Close, c.danger, Modifier.weight(1f), onClick = onStop)
                         }
                         if (task.status.isTerminal && onRetry != null && (task.status == TaskRunStatus.FAILED || task.status == TaskRunStatus.INTERRUPTED || task.status == TaskRunStatus.CANCELLED)) {
-                            ControlButton(tr("Retry Task", "작업 다시 시도"), PuIcons.Check, c.accentText, Modifier.weight(1f), onClick = onRetry)
+                            ControlButton(tr("Review request", "요청 검토"), PuIcons.Check, c.accentText, Modifier.weight(1f), onClick = onRetry)
                         }
                     }
                 }

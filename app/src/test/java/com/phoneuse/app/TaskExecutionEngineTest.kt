@@ -68,9 +68,12 @@ class TaskExecutionEngineTest {
         assertFalse(saved!!.prompt.contains("nvapi-secret-998877"))
         assertFalse(saved.lastError!!.contains("hunter2"))
 
-        val changed = store.markActiveInterrupted(nowMs = 999_999L, reason = "App stopped")
+        val restartedAt = saved.updatedAtMs + 1
+        store.save(saved.copy(taskId = "new", updatedAtMs = restartedAt))
+        val changed = store.markActiveInterrupted(nowMs = restartedAt, reason = "App stopped")
         assertEquals(1, changed)
         assertEquals(TaskRunStatus.INTERRUPTED, store.get("t1")?.status)
+        assertEquals(TaskRunStatus.RUNNING, store.get("new")?.status)
     }
 
     @Test
@@ -84,6 +87,33 @@ class TaskExecutionEngineTest {
         assertEquals(3, entries.size)
         assertFalse(entries.any { it.message.contains("nvapi-xyz") || it.message.contains("654321") })
         assertEquals("Step 4 completed", entries.last().message)
+    }
+
+    @Test
+    fun checkpointUpdateKeepsOriginalMessageAndCreationTime() {
+        val store = TaskCheckpointStore()
+        store.save(TaskCheckpoint("task", 1L, "Check battery", TaskRunStatus.RUNNING, userMessageId = 7L, createdAtMs = 100L))
+        store.save(TaskCheckpoint("task", 1L, "Check battery", TaskRunStatus.FAILED, createdAtMs = 200L))
+        assertEquals(7L, store.get("task")?.userMessageId)
+        assertEquals(100L, store.get("task")?.createdAtMs)
+        assertEquals(TaskRunStatus.FAILED, store.get("task")?.status)
+    }
+
+    @Test
+    fun sqliteMigrationPreservesVersionOneRows() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { statement ->
+                val oldSchema = SqliteTaskCheckpointBackend.CREATE_SQL.first().removeSuffix(", user_message_id INTEGER)") + ")"
+                statement.execute(oldSchema)
+                statement.execute("INSERT INTO task_checkpoints(task_id, conversation_id, prompt, status, created_at, updated_at) VALUES('task', 1, 'Check battery', 'INTERRUPTED', 1, 2)")
+                statement.execute(SqliteTaskCheckpointBackend.ADD_MESSAGE_ID_SQL)
+                statement.executeQuery("SELECT status, user_message_id FROM task_checkpoints WHERE task_id='task'").use { row ->
+                    assertTrue(row.next())
+                    assertEquals("INTERRUPTED", row.getString("status"))
+                    assertNull(row.getObject("user_message_id"))
+                }
+            }
+        }
     }
 
     @Test

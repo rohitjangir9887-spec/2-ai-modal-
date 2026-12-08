@@ -5,6 +5,13 @@ import com.phoneuse.i18n.tr
 /** How a run ended. */
 enum class RunOutcome { FINISHED, FAILED, CANCELLED, SERVICE_LOST }
 
+internal fun replyWithPartial(reply: String?, partial: String, outcome: RunOutcome): String? {
+    if (partial.isBlank() || outcome == RunOutcome.FINISHED) return reply
+    val label = tr("Partial response", "응답 일부")
+    val text = "### $label\n\n${partial.trim()}"
+    return if (reply.isNullOrBlank()) text else "$reply\n\n$text"
+}
+
 /** Whether the OpenPhoneUse chat comes back to the front when a run ends. */
 object ReturnPolicy {
     /**

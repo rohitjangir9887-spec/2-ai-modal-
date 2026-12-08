@@ -1,6 +1,9 @@
 package com.phoneuse.model
 
 import com.phoneuse.i18n.tr
+import com.phoneuse.mcp.callCancellable
+import com.phoneuse.mcp.readCapped
+import com.phoneuse.mcp.readPrefix
 import com.phoneuse.security.SecretRedactor
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,7 @@ data class NimConnectionResult(
     val sampleModels: List<String> = emptyList(),
     val latencyMs: Long = 0L,
     val message: String = "",
+    val modelIds: List<String> = emptyList(),
 )
 
 data class NimProbeReport(
@@ -382,18 +386,24 @@ class NvidiaNimClient(
                     }
                     if (line == null) break
                 }
-                if (!acc.finished && acc.hasAnyOutput()) {
-                    // Some proxies close cleanly after choice without trailing [DONE].
-                    return acc.turn()
-                }
                 if (!acc.finished) {
-                    throw ModelException(null, "stream ended early", failure = ModelFailure.STREAM_ENDED)
+                    throw ModelException(
+                        null, "NVIDIA stream ended before a completion marker",
+                        afterOutput = acc.hasAnyOutput(),
+                        retryable = !acc.hasAnyOutput(),
+                        failure = ModelFailure.STREAM_ENDED,
+                    )
                 }
                 return acc.turn()
             }
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive()
-            throw ModelException(null, "Network error: ${redact(e.message.orEmpty())}", failure = ModelFailure.NETWORK)
+            throw ModelException(
+                null, "Network error: ${redact(e.message.orEmpty())}",
+                afterOutput = acc.hasAnyOutput(),
+                retryable = !acc.hasAnyOutput(),
+                failure = ModelFailure.NETWORK,
+            )
         }
     }
 
@@ -483,7 +493,10 @@ class NvidiaNimClient(
             }
             val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return false
             (obj["error"] as? JsonObject)?.let { err ->
-                throw ModelException(null, redact(err.string("message") ?: data.take(ERROR_BODY_LIMIT)))
+                throw ModelException(
+                    null, redact(err.string("message") ?: data.take(ERROR_BODY_LIMIT)),
+                    afterOutput = hasAnyOutput(), retryable = !hasAnyOutput(),
+                )
             }
             parseUsage(obj)
             val choice = (obj["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return false
@@ -500,7 +513,15 @@ class NvidiaNimClient(
                     toolCall(element as? JsonObject ?: return@forEachIndexed, position)
                 }
             }
-            if (choice.string("finish_reason") != null) finished = true
+            val reason = choice.string("finish_reason")
+            if (reason == "length" || reason == "content_filter") {
+                throw ModelException(
+                    null, "NVIDIA stopped before completing the turn",
+                    code = "incomplete:$reason", afterOutput = hasAnyOutput(),
+                    retryable = false, failure = ModelFailure.STOPPED_EARLY,
+                )
+            }
+            if (reason != null) finished = true
             return false
         }
 
@@ -640,7 +661,7 @@ class NvidiaNimClient(
             return null
         }
 
-        fun listModels(
+        suspend fun listModels(
             apiKey: String,
             http: OkHttpClient,
             baseUrl: String = DEFAULT_BASE_URL,
@@ -655,18 +676,19 @@ class NvidiaNimClient(
                 .get()
                 .build()
             try {
-                http.newCall(request).execute().use { response ->
-                    val body = response.body?.string().orEmpty()
+                return http.callCancellable(request) { response, _ ->
                     if (!response.isSuccessful) {
-                        val clean = SecretRedactor.redact(body.take(ERROR_BODY_LIMIT), listOf(apiKey))
+                        val clean = SecretRedactor.redact(response.readPrefix(ERROR_BODY_LIMIT.toLong()), listOf(apiKey))
                         if (response.code == 401 || response.code == 403) {
                             throw ModelException(response.code, tr("Check your NVIDIA NIM API key", "NVIDIA NIM API 키를 확인해 주세요"), retryable = false)
                         }
                         throw ModelException(response.code, clean)
                     }
-                    val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
-                    val data = root["data"] as? JsonArray ?: return emptyList()
-                    return data.mapNotNull { (it as? JsonObject)?.get("id") as? JsonPrimitive }
+                    val body = response.readCapped(2 * 1024 * 1024L)
+                    val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+                    val data = root?.get("data") as? JsonArray
+                        ?: throw ModelException(null, "Invalid NVIDIA model catalog", failure = ModelFailure.BAD_RESPONSE)
+                    data.mapNotNull { (it as? JsonObject)?.get("id") as? JsonPrimitive }
                         .mapNotNull { it.contentOrNull?.takeIf(String::isNotBlank) }
                         .distinct()
                 }
@@ -698,6 +720,7 @@ class NvidiaNimClient(
                         statusCode = 200,
                         discoveredCount = models.size,
                         sampleModels = models.take(8),
+                        modelIds = models,
                         latencyMs = elapsed,
                         message = tr("Connected · ${models.size} models discovered", "연결됨 · 모델 ${models.size}개 확인"),
                     )
@@ -749,11 +772,12 @@ class NvidiaNimClient(
             )
             val start = System.currentTimeMillis()
             val chatOk = try {
-                client.next(
+                val turn = client.next(
                     instructions = "Reply with OK.",
                     input = listOf(InputItem.UserText("ping")),
                     tools = emptyList(),
                 )
+                if (turn.text.isNullOrBlank()) throw ModelException(null, "Empty NVIDIA chat probe")
                 true
             } catch (e: ModelException) {
                 return@withContext NimProbeReport(
@@ -775,14 +799,14 @@ class NvidiaNimClient(
                     },
                 )
                 try {
-                    client.next(
-                        instructions = "You may call ping_check or answer OK.",
-                        input = listOf(InputItem.UserText("say ok")),
+                    val turn = client.next(
+                        instructions = "Call ping_check with an empty object. Do not respond with text.",
+                        input = listOf(InputItem.UserText("Run ping_check now.")),
                         tools = listOf(pingTool),
                     )
-                    true
-                } catch (_: ModelException) {
-                    false
+                    turn.calls.any { it.name == pingTool.name && it.argumentsJson == "{}" }
+                } catch (e: ModelException) {
+                    if (ModelErrorClassifier.isToolsRejection(e)) false else null
                 }
             }
 

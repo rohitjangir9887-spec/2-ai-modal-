@@ -18,7 +18,7 @@ Measure wall time, tool calls per successful task, repeated unchanged actions, a
 ## v0.0.17 additional cases
 - Attach a ZIP with Kotlin, Python and JSON: show a bounded preview; never execute archive contents.
 - Pause while the model is thinking, navigate to another app, then resume: stale tool calls must not run.
-- Minimize the task panel: pause the agent and release the touch blocker; Resume continues after a fresh observation.
+- Pause the task: release the touch blocker; Resume continues after a fresh observation. In current releases, Minimize collapses the panel and keeps the task running.
 - Repeat an identical SMS tool call after approval or denial: no second send or confirmation for that recipient/body in the same task.
 - Change SMS text or recipient: normal confirmation rules still apply.
 
@@ -27,3 +27,10 @@ Measure wall time, tool calls per successful task, repeated unchanged actions, a
 - [AndroidWorld](https://github.com/google-research/android_world): emulator benchmark; use an isolated test device and a compatible model adapter. Default runner may require paid inference.
 - [AndroidControl](https://github.com/google-research/google-research/tree/master/android_control): external demonstration dataset; review license and privacy before training.
 - Background mode is selected by starting a chat with `Background me` or `background:`. Only listed direct read-only tools may run. Unsupported UI-only requests cannot run in this mode.
+
+
+## v0.0.23 offline corpus
+
+`python bench/generate_juli_cases.py` regenerates `app/src/test/resources/juli/tools.jsonl`. The corpus has 500 cases with expected results across arithmetic, conversion, dates, time zones, Unicode text, JSON, checksums, cleanup, statistics, and CSV. Case prompts use English, Hindi, and Hinglish. `JuliToolEvaluationTest` drives the registered tool dispatcher with the expected tool and arguments and verifies the result, lack of screen interaction, and lack of approval prompts.
+
+For model evaluation, present the stored prompt alone and score tool selection and arguments separately before scoring the result. The JVM test does not measure model selection accuracy. Report Android screen accuracy and latency separately on matched devices and networks, using the same task prompts and model configuration before and after a change.

@@ -1014,7 +1014,7 @@ private fun NvidiaAccountFields(
                         statusOk = res.ok
                         statusText = if (res.ok) {
                             onAccountChanged()
-                            tr("Connected · ${res.discoveredCount} models (${res.latencyMs}ms)", "연결됨 · ${res.discoveredCount}개 모델 (${res.latencyMs}ms)")
+                            "${res.message} (${res.latencyMs} ms)"
                         } else {
                             com.phoneuse.security.SecretRedactor.redact(res.message)
                         }
@@ -1072,7 +1072,7 @@ private fun NvidiaAccountFields(
         Text(msg, fontSize = 12.5.sp, color = if (statusOk) c.success else c.danger)
     }
     SubRow(
-        tr("Roles, pointer & live voice", "역할 배정 · 포인터 · 실시간 음성"),
+        tr("Roles, pointer & model health", "역할 배정 · 포인터 · 모델 상태"),
         tr("Configure Manager/Vision/Action/Coding/Fast & health", "관리자·비전·액션·코딩·고속 모델 및 상태 보기"),
         onClick = onOpenNvidia,
     )

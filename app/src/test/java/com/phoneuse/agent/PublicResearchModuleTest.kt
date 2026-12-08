@@ -48,6 +48,28 @@ class PublicResearchModuleTest {
         assertTrue(PublicResearchModule.NAMES.all(BackgroundMode::permits))
     }
 
+    @Test fun publicRepositoryPreviewUsesOnlyValidatedPaths() = runTest {
+        val paths = mutableListOf<String>()
+        val module = PublicResearchModule(gate, { true }) { url ->
+            paths += url.encodedPath
+            val payload = if (paths.size == 1) {
+                """{"full_name":"owner/project","license":{"spdx_id":"MIT"},"archived":false}"""
+            } else {
+                """{"encoding":"base64","content":"SGVsbG8=","download_url":"https://untrusted.example"}"""
+            }
+            Json.parseToJsonElement(payload).jsonObject
+        }
+        val tool = "github_read_public_repository"
+        val invalid = module.run(tool, Json.parseToJsonElement("""{"query":"owner/.."}""").jsonObject, context)
+        assertTrue(invalid.output.startsWith("ERROR:"))
+        assertTrue(paths.isEmpty())
+        val response = module.run(tool, Json.parseToJsonElement("""{"query":"owner/project"}""").jsonObject, context)
+        assertEquals(listOf("/repos/owner/project", "/repos/owner/project/readme"), paths)
+        assertTrue(response.output.contains("Hello"))
+        assertTrue(response.output.contains("MIT"))
+        assertFalse(response.output.contains("untrusted.example"))
+    }
+
     @Test fun imageSearchIsRestrictedToCommonsFileNamespace() = runTest {
         val module = PublicResearchModule(gate, { true }) { url ->
             assertEquals("commons.wikimedia.org", url.host)

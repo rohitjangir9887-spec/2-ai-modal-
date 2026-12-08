@@ -80,7 +80,7 @@ sealed interface ModelBackend {
  * The provider and sign-in these settings choose, or null when it has nothing configured (signed out, no key).
  * [planAuth] is the caller's one plan sign-in.
  */
-internal suspend fun SettingsStore.chosenBackend(planAuth: ModelAuth): ModelBackend? = when (val mode = authMode.first()) {
+internal suspend fun SettingsStore.chosenBackend(planAuth: ModelAuth, http: OkHttpClient? = null): ModelBackend? = when (val mode = authMode.first()) {
     AuthMode.CHATGPT -> if (SettingsPlanStore(this).load() != null) ModelBackend.OpenAi(mode, planAuth, lightModel.first()) else null
     AuthMode.API_KEY -> apiKey.first().takeIf { it.isNotBlank() }?.let { ModelBackend.OpenAi(mode, ApiKeyAuth(it), lightModel.first()) }
     AuthMode.CLAUDE -> providerKey(mode).first().takeIf { it.isNotBlank() }?.let { ModelBackend.Claude(it, lightModel.first()) }
@@ -89,6 +89,7 @@ internal suspend fun SettingsStore.chosenBackend(planAuth: ModelAuth): ModelBack
     }
     AuthMode.NVIDIA -> providerKey(mode).first().takeIf { it.isNotBlank() }?.let { key ->
         NvidiaOrchestrator.syncFromSettings(this)
+        if (http != null) NvidiaOrchestrator.prepareCatalog(key, http)
         val config = NimRequestConfig(
             streaming = nvidiaStreamingEnabled.first(),
             timeoutSeconds = nvidiaRequestTimeoutSec.first(),

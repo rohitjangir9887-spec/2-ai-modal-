@@ -137,6 +137,7 @@ object AppGraph {
                 android.util.Log.w("AppGraph", "notification prune failed", e)
             }
         }
+        val startedAt = System.currentTimeMillis()
         usage = UsageStore(app)
         memories = SqliteMemoryStore(app)
         checkpoints = TaskCheckpointStore(SqliteTaskCheckpointBackend(app))
@@ -151,7 +152,6 @@ object AppGraph {
             SqliteConversationSearch(app), connectors, checkpoints, taskLogs, taskQueue,
         )
         // A run the previous process died in left its question unanswered: say so in that conversation.
-        val startedAt = System.currentTimeMillis()
         scope.launch {
             runCatching { NvidiaOrchestrator.syncFromSettings(settings) }
             try {

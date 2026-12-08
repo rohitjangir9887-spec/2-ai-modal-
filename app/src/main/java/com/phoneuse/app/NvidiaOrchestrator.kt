@@ -16,6 +16,9 @@ import com.phoneuse.model.OrchestratedModelClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
@@ -32,6 +35,9 @@ object NvidiaOrchestrator {
     private var maxRetries = 2
 
     val fallbackManager = ModelFallbackManager(health)
+    private val catalogLock = Mutex()
+    private var catalogKey: String? = null
+    private var nextCatalogRefreshMs = 0L
 
     val activeStatus: StateFlow<ActiveModelStatus> get() = fallbackManager.activeStatus
 
@@ -67,10 +73,6 @@ object NvidiaOrchestrator {
         autoOrchestration: Boolean,
         requestConfig: NimRequestConfig,
     ): ModelClient {
-        val manager = if (maxRetries == 2) fallbackManager else ModelFallbackManager(
-            health = health,
-            maxRetriesPerCandidate = maxRetries,
-        )
         return OrchestratedModelClient(
             apiKey = apiKey,
             baseOptions = options,
@@ -78,20 +80,52 @@ object NvidiaOrchestrator {
             registry = registry,
             health = health,
             router = router,
-            fallbackManager = manager,
+            fallbackManager = fallbackManager,
+            maxRetries = maxRetries,
             autoOrchestration = autoOrchestration,
             requestConfig = requestConfig,
         )
     }
 
-    suspend fun testConnection(apiKey: String, http: OkHttpClient): NimConnectionResult {
-        health.resetAuthErrors()
-        val res = NvidiaNimClient.testConnection(apiKey, http)
-        if (res.ok && res.sampleModels.isNotEmpty()) {
-            // Also refresh full catalog if /models responded.
-            runCatching { discoverAndProbe(apiKey, http, probeDefaultRoles = false) }
+    private fun selectCatalogAccount(apiKey: String) {
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(apiKey.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        if (fingerprint == catalogKey) return
+        catalogKey = fingerprint
+        nextCatalogRefreshMs = 0L
+        registry.clearRuntimeState()
+        health.reset()
+    }
+
+    suspend fun refreshCatalog(apiKey: String, http: OkHttpClient, force: Boolean = false): List<String> =
+        catalogLock.withLock {
+            selectCatalogAccount(apiKey)
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (!force && now < nextCatalogRefreshMs) return@withLock registry.discoveredModels
+            nextCatalogRefreshMs = now + 60_000L
+            val listed = NvidiaNimClient.listModels(apiKey, http).filter(ModelProviders::chatCapable)
+            registry.updateDiscoveredCatalog(listed)
+            nextCatalogRefreshMs = now + 15 * 60_000L
+            listed
         }
-        return res
+
+    suspend fun prepareCatalog(apiKey: String, http: OkHttpClient) {
+        try {
+            withTimeoutOrNull(4_000L) { refreshCatalog(apiKey, http) }
+        } catch (_: com.phoneuse.model.ModelException) {
+            // Settings exposes discovery errors. A configured NIM model can still serve requests.
+        }
+    }
+
+    suspend fun testConnection(apiKey: String, http: OkHttpClient): NimConnectionResult = catalogLock.withLock {
+        selectCatalogAccount(apiKey)
+        health.resetAuthErrors()
+        val result = NvidiaNimClient.testConnection(apiKey, http)
+        if (result.ok) {
+            registry.updateDiscoveredCatalog(result.modelIds.filter(ModelProviders::chatCapable))
+            nextCatalogRefreshMs = android.os.SystemClock.elapsedRealtime() + 15 * 60_000L
+        }
+        result
     }
 
     suspend fun discoverAndProbe(
@@ -99,14 +133,13 @@ object NvidiaOrchestrator {
         http: OkHttpClient,
         probeDefaultRoles: Boolean = true,
     ): DiscoveryResult = withContext(Dispatchers.IO) {
-        val listed = NvidiaNimClient.listModels(apiKey, http).filter(ModelProviders::chatCapable)
-        registry.updateDiscoveredCatalog(listed)
+        val listed = refreshCatalog(apiKey, http, force = true)
         val probeReports = mutableListOf<NimProbeReport>()
         if (probeDefaultRoles) {
-            val targets = (registry.allAssignments()
-                .flatMap { listOf(it.primaryModel, it.backupModel) } + NvidiaModelRegistry.VISION_BACKUP)
-                .distinct()
-                .filter { id -> listed.isEmpty() || id in listed }
+            val enabled = registry.allAssignments().flatMap { listOf(it.primaryModel, it.backupModel) }
+            val targets = (enabled.filter { listed.isEmpty() || it in listed } +
+                listed.filter { registry.capability(it).supportsVision } + listed)
+                .distinct().take(8)
             for (modelId in targets) {
                 val cap = registry.capability(modelId)
                 val report = NvidiaNimClient.probeModel(
@@ -138,6 +171,7 @@ object NvidiaOrchestrator {
     }
 
     fun reset() {
+        nextCatalogRefreshMs = 0L
         registry.clearRuntimeState()
         health.reset()
     }

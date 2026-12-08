@@ -40,6 +40,7 @@ class ModelRouter(
                 requiresVision = false,
                 autoOrchestration = false,
                 manualModel = ctx.manualModel,
+                requireTools = ctx.tools.isNotEmpty(),
             )
             val wantsVisualSummary = hasImages && ctx.visionEnabled &&
                 registry.visionCandidates(requireTools = false).isNotEmpty()
@@ -77,6 +78,7 @@ class ModelRouter(
             requiresVision = requiresVision,
             autoOrchestration = ctx.autoOrchestration,
             manualModel = ctx.manualModel,
+            requireTools = ctx.tools.isNotEmpty(),
         )
         return RoutePlan(
             role = role,
@@ -141,56 +143,40 @@ class ModelRouter(
         requiresVision: Boolean,
         autoOrchestration: Boolean,
         manualModel: String,
+        requireTools: Boolean = false,
     ): List<String> {
-        val raw = LinkedHashSet<String>()
-        if (!autoOrchestration && manualModel.isNotBlank()) {
-            raw.add(manualModel)
-        }
         val assignment = registry.assignment(role)
-        raw.add(assignment.primaryModel)
-        raw.add(assignment.backupModel)
-
-        if (!requiresVision) {
-            val phone = registry.assignment(AgentRole.PHONE_ACTION)
-            val fast = registry.assignment(AgentRole.FAST)
-            val manager = registry.assignment(AgentRole.MANAGER)
-            raw.add(phone.primaryModel)
-            raw.add(phone.backupModel)
-            raw.add(fast.primaryModel)
-            raw.add(manager.primaryModel)
-        } else {
-            val vision = registry.assignment(AgentRole.VISION)
-            raw.add(vision.primaryModel)
-            raw.add(vision.backupModel)
-            registry.visionCandidates(requireTools = false).forEach { raw.add(it) }
-        }
-
-        val ordered = raw.filter { it.isNotBlank() }
-        val filtered = if (requiresVision) {
-            ordered.filter { id ->
-                val cap = registry.capability(id)
-                cap.canAcceptImages(visionEnabled = true) && cap.isEligible()
-            }.ifEmpty {
-                ordered.filter { id -> registry.capability(id).canAcceptImages(visionEnabled = true) }
-            }.sortedByDescending { id ->
-                val cap = registry.capability(id)
-                var score = 0
-                if (cap.probedVision == true) score += 4
-                if (cap.listedInAccount == true) score += 2
-                if (cap.probedTools == true) score += 1
-                score
+        val configured = listOf(assignment.primaryModel, assignment.backupModel)
+        val discovered = registry.discoveredModels.sortedByDescending { id ->
+            val capability = registry.capability(id)
+            when (role) {
+                AgentRole.FAST -> capability.isFastTier
+                AgentRole.MANAGER, AgentRole.CODING -> capability.isReasoning
+                AgentRole.VISION -> capability.probedVision == true
+                AgentRole.PHONE_ACTION -> capability.probedTools == true
             }
+        }
+        val alternatives = if (requiresVision) {
+            registry.visionCandidates(requireTools)
         } else {
-            ordered.filter { id -> registry.capability(id).isEligible() }
-                .ifEmpty { ordered }
+            listOf(AgentRole.PHONE_ACTION, AgentRole.FAST, AgentRole.MANAGER)
+                .flatMap { listOf(registry.assignment(it).primaryModel, registry.assignment(it).backupModel) }
         }
-
-        // Partition into healthy-now first, cooling-down later (never exclude all candidates if every circuit is open).
-        val availableNow = filtered.filter { health.isAvailable(it) }
-        val coolingDown = filtered.filterNot { health.isAvailable(it) }
-        return (availableNow + coolingDown).ifEmpty {
-            listOf(assignment.primaryModel, assignment.backupModel).distinct()
+        val tentative = (configured + discovered + alternatives).filter(String::isNotBlank).distinct()
+        val eligible = tentative.filter { id ->
+            val capability = registry.capability(id)
+            (discovered.isEmpty() || id in discovered) && capability.isEligible() &&
+                (!requiresVision || capability.canAcceptImages(visionEnabled = true)) &&
+                (!requireTools || capability.supportsTools && capability.supportsParam("tools"))
         }
+        val ranked = if (requiresVision) {
+            eligible.sortedByDescending { registry.capability(it).probedVision == true }
+        } else {
+            eligible
+        }
+        val manual = manualModel.takeIf { !autoOrchestration && it.isNotBlank() }?.let(::listOf).orEmpty()
+        return (manual + ranked.filter { health.isAvailable(it) } + ranked.filterNot { health.isAvailable(it) })
+            .distinct().take(6)
     }
 
     /**

@@ -648,7 +648,7 @@ class AgentLoop(
         val watching = AtomicBoolean(watch != null)
         val turn = async {
             try {
-                callModel(
+                val completed = callModel(
                     input,
                     onTextDelta = {
                         streamed.set(true)
@@ -662,6 +662,12 @@ class AgentLoop(
                     },
                     onRetry = { if (streamed.getAndSet(false)) events.trySend(AgentEvent.TextReset) },
                 )
+                Result.success(completed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Drain deltas already queued for this turn before propagating the failure.
+                Result.failure(e)
             } finally {
                 events.close()
             }
@@ -711,7 +717,7 @@ class AgentLoop(
             if (streamed.get()) emit(AgentEvent.TextReset)
             null
         } else {
-            result
+            result?.getOrThrow()
         }
     }
 

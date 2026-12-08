@@ -28,6 +28,7 @@ internal class FileModule(private val files: FileTools?, private val gate: UserG
                 "search_files" ->
                     ok(tools.search(args.requireStr("query"), args.str("under") ?: "", args.int("limit") ?: DEFAULT_SEARCH_LIMIT))
                 "file_info" -> ok(tools.info(args.requireStr("path")))
+                "file_hash" -> ok(buildJsonObject { put("sha256", tools.sha256(args.requireStr("path"))) }.toString())
                 "mkdir" -> ok(tools.mkdir(args.requireStr("path")))
                 "move_file" -> ok(tools.move(args.requireStr("from"), args.requireStr("to")))
                 "move_files" -> ok(tools.moveMatching(args.requireStr("from_dir"), strings(args, "patterns"), args.requireStr("to_dir")))
@@ -126,6 +127,7 @@ internal class FileModule(private val files: FileTools?, private val gate: UserG
                 ),
             ),
             ToolSpec("file_info", "Size, dates and metadata of a file or directory.", schema(required = listOf("path"), props = mapOf("path" to filePath))),
+            ToolSpec("file_hash", "Calculate a SHA-256 checksum for a regular file (up to 128 MiB) with storage permission.", schema(required = listOf("path"), props = mapOf("path" to filePath))),
             ToolSpec("mkdir", "Create a directory (with parents).", schema(required = listOf("path"), props = mapOf("path" to filePath))),
             ToolSpec(
                 "move_file",

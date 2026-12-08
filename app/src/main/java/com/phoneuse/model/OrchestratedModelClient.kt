@@ -21,6 +21,7 @@ class OrchestratedModelClient(
     private val requestConfig: NimRequestConfig,
     private val baseUrl: String = NvidiaNimClient.DEFAULT_BASE_URL,
     private val onRouteSelected: ((ActiveModelStatus) -> Unit)? = null,
+    private val maxRetries: Int? = null,
 ) : ModelClient {
 
     private val stepCounter = AtomicInteger(0)
@@ -65,7 +66,7 @@ class OrchestratedModelClient(
         return try {
             executeCandidates(plan.role, plan.candidates, plan.reason, instructions, workingInput, tools, onTextDelta)
         } catch (e: ModelException) {
-            if (e.status == 401 || e.status == 403 || !plan.requiresVision) throw e
+            if (e.status == 401 || e.status == 403 || e.afterOutput || !plan.requiresVision) throw e
             // All vision candidates failed (not enabled on API key or multimodal disabled):
             // attempt separate visual interpretation + text-only acting model, or pure text-only fallback.
             val summaryInput = enrichWithVisionSummary(input)
@@ -116,8 +117,13 @@ class OrchestratedModelClient(
         candidates = candidates,
         routeReason = reason,
         knownSecrets = listOf(apiKey),
+        retryLimit = maxRetries,
     ) { modelId ->
         onRouteSelected?.invoke(fallbackManager.activeStatus.value)
+        val capability = ModelCapabilityRegistry.profile(baseUrl, modelId, registry)
+        if (tools.isNotEmpty() && (!capability.supportsTools || !capability.supportsParam("tools"))) {
+            throw ModelException(422, "NVIDIA model $modelId cannot call tools. Choose a tool-capable model.", retryable = false)
+        }
         val effectiveInput = prepareInputForModel(input, modelId)
         val client = NvidiaNimClient(
             apiKey = apiKey,

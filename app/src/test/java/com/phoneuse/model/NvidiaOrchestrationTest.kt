@@ -35,6 +35,23 @@ class NvidiaOrchestrationTest {
     }
 
     @Test
+    fun automaticRoutingUsesAccountModelsAndFiltersKnownToolIncompatibility() {
+        val registry = NvidiaModelRegistry()
+        registry.updateDiscoveredCatalog(listOf("example/without-tools", "example/new-8b-chat"))
+        registry.recordProbe("example/without-tools", chatOk = true, toolsOk = false, visionOk = null)
+        val route = ModelRouter(registry, ModelHealthMonitor()).plan(
+            RoutingContext(
+                input = listOf(InputItem.UserText("Settings kholo")),
+                tools = phoneTools,
+                autoOrchestration = true,
+                visionEnabled = true,
+                manualModel = NvidiaModelRegistry.FAST_PRIMARY,
+            ),
+        )
+        assertEquals(listOf("example/new-8b-chat"), route.candidates)
+    }
+
+    @Test
     fun routerSelectsSpecialistsWithoutSendingImagesToTextModels() {
         val reg = NvidiaModelRegistry()
         val health = ModelHealthMonitor()

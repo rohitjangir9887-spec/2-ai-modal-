@@ -21,6 +21,8 @@ class ZipPreviewTest {
             assertTrue(preview.contains("print('hello')"))
             assertTrue(preview.contains("Preview truncated"))
             assertFalse(preview.contains("private-value"))
+            assertTrue(preview.contains("Unsafe archive path omitted"))
+            assertFalse(preview.contains("outside.txt"))
             assertTrue(preview.length <= 8000)
         } finally {
             file.delete()

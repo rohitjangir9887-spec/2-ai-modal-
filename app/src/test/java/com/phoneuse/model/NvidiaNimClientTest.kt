@@ -200,14 +200,11 @@ class NvidiaNimClientTest {
             listed,
         )
 
-        // Probe: 1) chat ok, 2) tools ok, 3) vision ok
-        repeat(3) {
-            server.enqueue(
-                MockResponse()
-                    .setResponseCode(200)
-                    .setBody("""{"choices":[{"message":{"content":"OK"}}]}"""),
-            )
-        }
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"OK"}}]}"""))
+        server.enqueue(MockResponse().setBody(
+            """{"choices":[{"message":{"tool_calls":[{"id":"probe","function":{"name":"ping_check","arguments":"{}"}}]}}]}""",
+        ))
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"OK"}}]}"""))
         val report = NvidiaNimClient.probeModel(
             apiKey = "nvapi-key",
             modelId = "nvidia/nemotron-3.5-super-vl-120b-a12b",
@@ -219,6 +216,34 @@ class NvidiaNimClientTest {
         assertTrue(report.chatOk)
         assertEquals(true, report.toolsOk)
         assertEquals(true, report.visionOk)
+    }
+
+    @Test
+    fun aTextReplyDoesNotVerifyToolCalling() = runTest {
+        repeat(2) { server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"OK"}}]}""")) }
+        val report = NvidiaNimClient.probeModel(
+            "test", "example/model", http, server.url("/v1/").toString(), testTools = true,
+        )
+        assertTrue(report.chatOk)
+        assertEquals(false, report.toolsOk)
+    }
+
+    @Test
+    fun streamWithoutCompletionCannotReturnToolCalls() = runTest {
+        val chunk = """{"choices":[{"delta":{"content":"Working","tool_calls":[{"index":0,"id":"a","function":{"name":"tap","arguments":"{}"}}]}}]}"""
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody("data: $chunk\n\n"))
+        val client = NvidiaNimClient(
+            "test", ModelOptions("example/model", false, "low"), http, server.url("/v1/").toString(),
+        )
+        val deltas = mutableListOf<String>()
+        val result = runCatching {
+            client.next("", listOf(InputItem.UserText("Tap")), emptyList()) { deltas.add(it) }
+        }
+        val failure = result.exceptionOrNull() as ModelException
+        assertEquals(ModelFailure.STREAM_ENDED, failure.failure)
+        assertTrue(failure.afterOutput)
+        assertFalse(failure.retryable)
+        assertEquals(listOf("Working"), deltas)
     }
 
     @Test

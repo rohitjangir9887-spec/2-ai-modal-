@@ -42,6 +42,7 @@ data class TaskCheckpoint(
     val lastError: String? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
     val updatedAtMs: Long = createdAtMs,
+    val userMessageId: Long? = null,
 )
 
 interface TaskCheckpointBackend {
@@ -56,7 +57,12 @@ class InMemoryTaskCheckpointBackend : TaskCheckpointBackend {
     private val map = ConcurrentHashMap<String, TaskCheckpoint>()
 
     override fun upsert(checkpoint: TaskCheckpoint) {
-        map[checkpoint.taskId] = checkpoint
+        map.compute(checkpoint.taskId) { _, previous ->
+            checkpoint.copy(
+                createdAtMs = previous?.createdAtMs ?: checkpoint.createdAtMs,
+                userMessageId = checkpoint.userMessageId ?: previous?.userMessageId,
+            )
+        }
     }
 
     override fun get(taskId: String): TaskCheckpoint? = map[taskId]
@@ -67,7 +73,7 @@ class InMemoryTaskCheckpointBackend : TaskCheckpointBackend {
     override fun markActiveInterrupted(nowMs: Long, reason: String): Int {
         var count = 0
         for ((id, cp) in map) {
-            if (!cp.status.isTerminal) {
+            if (!cp.status.isTerminal && cp.updatedAtMs < nowMs) {
                 map[id] = cp.copy(status = TaskRunStatus.INTERRUPTED, lastError = reason, updatedAtMs = nowMs)
                 count++
             }
@@ -85,17 +91,20 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
         CREATE_SQL.forEach(db::execSQL)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL(ADD_MESSAGE_ID_SQL)
+    }
 
     override fun upsert(checkpoint: TaskCheckpoint) {
         try {
             writableDatabase.execSQL(
-                "INSERT INTO task_checkpoints(task_id, conversation_id, prompt, status, step_count, active_role, active_model, last_package, last_error, created_at, updated_at) " +
-                    "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                "INSERT INTO task_checkpoints(task_id, conversation_id, prompt, status, step_count, active_role, active_model, last_package, last_error, created_at, updated_at, user_message_id) " +
+                    "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
                     "ON CONFLICT(task_id) DO UPDATE SET " +
                     "conversation_id=excluded.conversation_id, prompt=excluded.prompt, status=excluded.status, " +
                     "step_count=excluded.step_count, active_role=excluded.active_role, active_model=excluded.active_model, " +
-                    "last_package=excluded.last_package, last_error=excluded.last_error, updated_at=excluded.updated_at",
+                    "last_package=excluded.last_package, last_error=excluded.last_error, updated_at=excluded.updated_at, " +
+                    "user_message_id=COALESCE(excluded.user_message_id, task_checkpoints.user_message_id)",
                 arrayOf<Any?>(
                     checkpoint.taskId,
                     checkpoint.conversationId,
@@ -108,6 +117,7 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
                     checkpoint.lastError,
                     checkpoint.createdAtMs,
                     checkpoint.updatedAtMs,
+                    checkpoint.userMessageId,
                 ),
             )
             // Keep table bounded to last 80 checkpoints.
@@ -121,7 +131,7 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
 
     override fun get(taskId: String): TaskCheckpoint? = try {
         readableDatabase.rawQuery(
-            "SELECT task_id, conversation_id, prompt, status, step_count, active_role, active_model, last_package, last_error, created_at, updated_at " +
+            "SELECT task_id, conversation_id, prompt, status, step_count, active_role, active_model, last_package, last_error, created_at, updated_at, user_message_id " +
                 "FROM task_checkpoints WHERE task_id = ?",
             arrayOf(taskId),
         ).use { c -> if (c.moveToFirst()) readRow(c) else null }
@@ -132,7 +142,7 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
 
     override fun listRecent(limit: Int): List<TaskCheckpoint> = try {
         readableDatabase.rawQuery(
-            "SELECT task_id, conversation_id, prompt, status, step_count, active_role, active_model, last_package, last_error, created_at, updated_at " +
+            "SELECT task_id, conversation_id, prompt, status, step_count, active_role, active_model, last_package, last_error, created_at, updated_at, user_message_id " +
                 "FROM task_checkpoints ORDER BY updated_at DESC LIMIT ?",
             arrayOf(limit.toString()),
         ).use { c ->
@@ -154,8 +164,9 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
         writableDatabase.update(
             "task_checkpoints",
             cv,
-            "status IN (?, ?, ?, ?, ?, ?, ?)",
+            "updated_at < ? AND status IN (?, ?, ?, ?, ?, ?, ?, ?)",
             arrayOf(
+                nowMs.toString(),
                 TaskRunStatus.QUEUED.name,
                 TaskRunStatus.PENDING.name,
                 TaskRunStatus.RUNNING.name,
@@ -163,6 +174,7 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
                 TaskRunStatus.PAUSED.name,
                 TaskRunStatus.WAITING_CONFIRM.name,
                 TaskRunStatus.WAITING_FOR_USER.name,
+                TaskRunStatus.BLOCKED.name,
             ),
         )
     } catch (e: Exception) {
@@ -190,11 +202,13 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
         lastError = c.getString(8),
         createdAtMs = c.getLong(9),
         updatedAtMs = c.getLong(10),
+        userMessageId = if (c.isNull(11)) null else c.getLong(11),
     )
 
     companion object {
         const val DB_NAME = "task_checkpoints.db"
-        const val VERSION = 1
+        const val VERSION = 2
+        internal const val ADD_MESSAGE_ID_SQL = "ALTER TABLE task_checkpoints ADD COLUMN user_message_id INTEGER"
         val CREATE_SQL = listOf(
             "CREATE TABLE task_checkpoints (" +
                 "task_id TEXT PRIMARY KEY, " +
@@ -207,7 +221,8 @@ class SqliteTaskCheckpointBackend(context: Context) : SQLiteOpenHelper(context.a
                 "last_package TEXT NOT NULL DEFAULT '', " +
                 "last_error TEXT, " +
                 "created_at INTEGER NOT NULL, " +
-                "updated_at INTEGER NOT NULL)",
+                "updated_at INTEGER NOT NULL, " +
+                "user_message_id INTEGER)",
             "CREATE INDEX idx_task_checkpoints_updated ON task_checkpoints(updated_at DESC)",
         )
     }

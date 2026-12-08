@@ -12,7 +12,7 @@
 
 # OpenPhoneUse / JULI AI Live Voice V3
 
-**OpenPhoneUse is an ultra-fast, reliable open-source Android AI agent and voice assistant that operates your phone autonomously: it reads the screen, taps, types, scrolls and moves between apps, entirely on the phone with continuous Hindi/English speech, offline "Hey Juli" wake word, and no PC, root, ADB or Shizuku.**
+**JULI is an open-source Android AI agent for chat, research, local productivity and user-controlled phone automation.** See the [current development notes](docs/juli-development.md) for the v0.0.23 scope and verification steps. Voice features are disabled in current builds.
 
 <a href="https://github.com/rohitjangir9887-spec/2-ai-modal-/releases/download/v0.0.15/JuliAI-OpenPhoneUse-v0.0.15.apk"><img src="https://img.shields.io/badge/Download_APK-v0.0.15-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK" height="44"></a>
 

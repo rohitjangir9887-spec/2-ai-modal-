@@ -24,7 +24,7 @@ internal object BackgroundMode {
     }
 
     val allowed = setOf(
-        "list_apps", "list_dir", "search_files", "file_info", "device_status",
+        "list_apps", "list_dir", "search_files", "file_info", "file_hash", "device_status",
         "battery_status", "device_clock", "find_contact", "calendar_list", "next_alarm",
         "get_location", "geocode", "recall", "search_conversations", "notifications_recent",
         "sms_search", "recent_calls", "photos_find", "update_plan", "show_card", "finish", "ask_user"
