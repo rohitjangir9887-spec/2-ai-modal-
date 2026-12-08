@@ -95,7 +95,9 @@ class ModelRoutingAndCapabilityTest {
     fun perModelCapabilityDetectionTracksTextVisionToolsStreamingAndUnsupportedParams() = runTest {
         // 1) Probe with streaming=true: chat ok, tools ok, vision fails (400 multimodal), streaming fails (400)
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"choices":[{"message":{"content":"OK"}}]}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"choices":[{"message":{"content":"OK"}}]}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"choices":[{"message":{"tool_calls":[{"id":"probe","function":{"name":"ping_check","arguments":"{}"}}]}}]}""",
+        ))
         server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Received multimodal data but multimodal processing is not enabled."}}"""))
         server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"stream must be false for this endpoint"}}"""))
 

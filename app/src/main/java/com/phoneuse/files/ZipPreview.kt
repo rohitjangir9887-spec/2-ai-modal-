@@ -19,10 +19,10 @@ object ZipPreview {
                 output.append("\n[Unsafe archive path omitted]\n")
                 continue
             }
-            val name = item.name.take(240).replace(Regex("[\\p{Cntrl}]"), "?")
+            val name = entryPath.take(240).replace(Regex("[\\p{Cntrl}]"), "?")
             output.append("\n--- ").append(name).append(" ---\n")
             if (item.isDirectory || !AttachmentStore.isText("", name)) continue
-            if (name.substringAfterLast('/').let { it.startsWith(".env") || it.contains("secret", true) || it.contains("credential", true) }) {
+            if (entryPath.substringAfterLast('/').let { it.startsWith(".env") || it.contains("secret", true) || it.contains("credential", true) }) {
                 output.append("[Potential credential file omitted]\n")
                 continue
             }

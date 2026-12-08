@@ -82,7 +82,7 @@ class ToolSpecsPinTest {
     @Test fun fullToolListIsPinned() {
         val specs = full().specs
         assertEquals(FULL_NAMES.dropLast(1) + UTILITY_NAMES + FULL_NAMES.last(), specs.map { it.name })
-        assertEquals(FULL_HASH, hash(specs.filterNot { it.name in UTILITY_NAMES }))
+        assertEquals(FULL_HASH, hash(specs.filterNot { it.name in UTILITY_NAMES || it.name == "file_hash" }))
     }
 
     @Test fun noToolTellsTheModelToWriteKorean() {
@@ -92,22 +92,22 @@ class ToolSpecsPinTest {
     @Test fun bareToolListIsPinned() {
         val specs = ToolExecutor(device(), FakeUserGate()).specs
         assertEquals(BARE_NAMES + UTILITY_NAMES, specs.map { it.name })
-        assertEquals(BARE_HASH, hash(specs.filterNot { it.name in UTILITY_NAMES }))
+        assertEquals(BARE_HASH, hash(specs.filterNot { it.name in UTILITY_NAMES || it.name == "file_hash" }))
     }
 
     private companion object {
         val UTILITY_NAMES = listOf("calculate", "convert_units", "date_math", "timezone_convert", "text_stats",
-            "json_check", "sha256_text", "clean_lines", "number_stats")
+            "json_check", "csv_inspect", "sha256_text", "clean_lines", "number_stats")
         val BARE_NAMES = listOf(
             "tap", "long_press", "type_text", "scroll", "swipe", "pinch", "rotate", "two_finger_swipe", "press_key", "open_app", "open_uri", "list_apps",
             "screenshot", "wait", "batch", "delegate", "get_screen",
-            "list_dir", "search_files", "file_info", "mkdir", "move_file", "move_files", "copy_file", "rename_file", "trash_files",
+            "list_dir", "search_files", "file_info", "file_hash", "mkdir", "move_file", "move_files", "copy_file", "rename_file", "trash_files",
             "ask_user", "hand_to_user", "open_route", "show_card", "finish", "update_plan",
         )
         val FULL_NAMES = listOf(
             "tap", "long_press", "type_text", "scroll", "swipe", "pinch", "rotate", "two_finger_swipe", "press_key", "open_app", "open_uri", "list_apps",
             "screenshot", "wait", "batch", "delegate", "get_screen",
-            "list_dir", "search_files", "file_info", "mkdir", "move_file", "move_files", "copy_file", "rename_file", "trash_files",
+            "list_dir", "search_files", "file_info", "file_hash", "mkdir", "move_file", "move_files", "copy_file", "rename_file", "trash_files",
             "ask_user", "hand_to_user",
             "remember", "forget", "recall", "search_conversations",
             "get_location", "geocode", "open_route", "remind_at", "find_contact", "call", "calendar_list", "calendar_add",

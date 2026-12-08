@@ -870,6 +870,7 @@ class AgentLoop(
 
     private fun describe(call: InputItem.FunctionCall, current: CompressedScreen?, korean: Boolean = Lang.korean): String {
         val verb = VERBS[call.name]?.let { if (korean) it.second else it.first } ?: call.name
+        if (call.name in LocalUtilityModule.NAMES) return verb
         val args = try {
             Json.parseToJsonElement(call.argumentsJson) as? JsonObject
         } catch (e: Exception) {
@@ -964,6 +965,23 @@ class AgentLoop(
             "move_file" to ("Move file" to "파일 옮기기"), "move_files" to ("Move files" to "파일 여러 개 옮기기"),
             "copy_file" to ("Copy file" to "파일 복사"), "rename_file" to ("Rename file" to "이름 바꾸기"),
             "trash_files" to ("Move to trash" to "휴지통으로 옮기기"),
+            "file_hash" to ("Calculate file checksum" to "파일 체크섬 계산"),
+            "csv_inspect" to ("Inspect CSV" to "CSV 확인"),
+            "calculate" to ("Calculate" to "계산"),
+            "convert_units" to ("Convert units" to "단위 변환"),
+            "date_math" to ("Calculate date" to "날짜 계산"),
+            "timezone_convert" to ("Convert time zone" to "시간대 변환"),
+            "text_stats" to ("Count text" to "텍스트 통계"),
+            "json_check" to ("Validate JSON" to "JSON 검증"),
+            "sha256_text" to ("Calculate text checksum" to "텍스트 체크섬 계산"),
+            "clean_lines" to ("Clean text lines" to "텍스트 줄 정리"),
+            "number_stats" to ("Calculate statistics" to "통계 계산"),
+            "wiki_search" to ("Search Wikipedia" to "위키백과 검색"),
+            "commons_images" to ("Search Wikimedia Commons" to "위키미디어 공용 검색"),
+            "github_search_repos" to ("Search GitHub repositories" to "깃허브 저장소 검색"),
+            "github_search_issues" to ("Search GitHub issues" to "깃허브 이슈 검색"),
+            "github_read_public_repository" to ("Read a public repository" to "공개 저장소 읽기"),
+            "open_library_search" to ("Search Open Library" to "오픈 라이브러리 검색"),
         )
     }
 }
