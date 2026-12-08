@@ -6,6 +6,13 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 - In a batch, the step right after a two-finger rotation or swipe checks screen capture again even when the screen looks unchanged, and a two-finger gesture makes one capture check before it starts instead of two.
 
+## [0.0.21]
+
+- Nine offline, permission-free productivity utilities with bounded input and no code execution: arithmetic, unit conversion, calendar arithmetic, timezone conversion, text counts, JSON validation, SHA-256, line deduplication, and numeric statistics.
+- Enable these utilities for explicit no-screen background tasks; add Hindi/Hinglish tool selection examples and synthetic evaluation cases.
+- Select and copy text in chat, copy full Markdown replies and individual code blocks, and wrap list/quote text within the existing UI.
+- No neural-network weights were modified, and existing approval and Android permission policies remain unchanged.
+
 ## [0.0.20]
 
 - Optional Advanced Developer Mode for directly typed interactive requests: direct tool preference, duplicate clarification suppression scoped to the current instruction, and explicit permission/denial handling.

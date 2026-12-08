@@ -26,6 +26,7 @@ internal object ToolRegistry {
             ControlsModule(d.phone?.controls),
             PeopleModule(d.phone?.callLog, d.phone?.contactAdder, d.gate, d.userGaveContact),
             d.context?.let { DeviceInfoModule(BatteryProvider.of(it)) },
+            LocalUtilityModule(),
             ConnectorModule(d.connectors, d.confirming),
         )
     }

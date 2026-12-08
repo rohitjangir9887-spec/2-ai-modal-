@@ -1,6 +1,7 @@
 package com.phoneuse.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import com.phoneuse.i18n.tr
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
@@ -78,9 +83,9 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                 )
                 is MdBlock.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (item in block.items) {
-                        Row(Modifier.padding(start = (item.level * 18).dp)) {
+                        Row(Modifier.fillMaxWidth().padding(start = (item.level.coerceIn(0, 4) * 18).dp)) {
                             Text("•", Modifier.width(18.dp), fontSize = 15.sp, lineHeight = 24.sp, color = c.textSub)
-                            Text(item.spans.toAnnotated(c), fontSize = 15.sp, lineHeight = 24.sp, color = color)
+                            Text(item.spans.toAnnotated(c), modifier = Modifier.weight(1f), fontSize = 15.sp, lineHeight = 24.sp, color = color)
                         }
                     }
                 }
@@ -97,19 +102,26 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                                 color = c.accentText,
                             )
                             Spacer10()
-                            Text(item.spans.toAnnotated(c), fontSize = 14.5.sp, lineHeight = 23.sp, color = color)
+                            Text(item.spans.toAnnotated(c), modifier = Modifier.weight(1f), fontSize = 14.5.sp, lineHeight = 23.sp, color = color)
                         }
                     }
                 }
                 is MdBlock.Table -> TableBlock(block, color)
-                is MdBlock.Code -> Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(c.sunken, RoundedCornerShape(12.dp))
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                ) {
-                    Text(block.text, fontFamily = PlexMono, fontSize = 13.sp, lineHeight = 20.sp, color = c.text2, softWrap = false)
+                is MdBlock.Code -> {
+                    val context = LocalContext.current
+                    Column(Modifier.fillMaxWidth().background(c.sunken, RoundedCornerShape(12.dp))) {
+                        DisableSelection {
+                            TextButton(
+                                onClick = { copyToClipboard(context, block.text) },
+                                modifier = Modifier.align(Alignment.End),
+                            ) {
+                                Text(tr("Copy code", "코드 복사"), fontSize = 12.sp, color = c.textSub)
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text(block.text, fontFamily = PlexMono, fontSize = 13.sp, lineHeight = 20.sp, color = c.text2, softWrap = false)
+                        }
+                    }
                 }
                 is MdBlock.Quote -> Row(
                     Modifier
@@ -120,7 +132,7 @@ fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = pu.
                     Box(Modifier.padding(start = 10.dp).width(3.dp).height(22.dp).background(c.accent, RoundedCornerShape(2.dp)))
                     Text(
                         block.spans.toAnnotated(c),
-                        Modifier.padding(start = 10.dp, end = 12.dp),
+                        Modifier.weight(1f).padding(start = 10.dp, end = 12.dp),
                         fontSize = 15.sp,
                         lineHeight = 24.sp,
                         color = pu.text,

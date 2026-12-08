@@ -316,7 +316,7 @@ fun SettingsScreen(
                     tr("Phone permissions", "폰 권한"),
                     if (missing == 0) tr("All allowed", "모두 허용") else tr("$missing needed", "${missing}개 필요"),
                     onClick = { permissionsOpen = true },
-                    sub = tr("Accessibility, microphone, assistant, files, notifications", "접근성, 마이크, 어시스턴트, 파일, 알림"),
+                    sub = tr("Accessibility, assistant, files, notifications", "접근성, 어시스턴트, 파일, 알림"),
                     dot = if (missing == 0) c.success else c.accentText,
                 )
             }

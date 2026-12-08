@@ -15,12 +15,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,13 +39,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.phoneuse.app.AppGraph
-import com.phoneuse.app.ReadAloud
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,9 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,7 +74,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import com.phoneuse.chat.MessageRole
 import com.phoneuse.chat.StepLog
-import com.phoneuse.notify.NotifyText
 import com.phoneuse.ui.cards.ResultCard
 import com.phoneuse.ui.fold.PaneCard
 import com.phoneuse.ui.cards.rememberCardActionRunner
@@ -142,55 +134,18 @@ fun copyToClipboard(context: Context, text: String) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, tr("Copied", "복사했어요"), Toast.LENGTH_SHORT).show()
 }
 
-/** Long-press copies [text]; no ripple, so it does not flash the whole answer. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun Modifier.copyOnLongPress(text: String): Modifier {
-    val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    return this
-        .combinedClickable(
-            interactionSource = interaction,
-            indication = null,
-            onClick = {},
-            onLongClickLabel = tr("Copy", "복사"),
-            onLongClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                copyToClipboard(context, text)
-            },
-        )
-}
-
-/** An answer; long-press opens 복사 and 소리 내어 읽기 (읽기 멈추기 while it is being read). */
-@OptIn(ExperimentalFoundationApi::class)
+/** Select individual words or ranges; a separate button copies the entire answer. */
 @Composable
 private fun AnswerText(text: String) {
-    val c = pu
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
-    var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        MarkdownText(
-            text,
-            Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                    onLongClickLabel = tr("Copy", "복사 또는 소리 내어 읽기"),
-                    onLongClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menu = true
-                    },
-                ),
-        )
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
-            DropdownMenuItem(text = { Text(tr("Copy", "복사"), color = c.text) }, onClick = {
-                menu = false
-                copyToClipboard(context, NotifyText.plain(text).ifBlank { text })
-            })
+    Column(Modifier.fillMaxWidth()) {
+        SelectionContainer {
+            MarkdownText(text, Modifier.fillMaxWidth())
+        }
+        TextButton(onClick = { copyToClipboard(context, text) }) {
+            Icon(PuIcons.Copy, null, tint = pu.textSub, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(tr("Copy all", "전체 복사"), color = pu.textSub, fontSize = 12.sp)
         }
     }
 }
@@ -210,18 +165,20 @@ private fun UserMessage(m: ChatMessage) {
 @Composable
 fun UserBubble(text: String) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        Text(
-            text,
-            modifier = Modifier
-                .widthIn(max = maxWidth * 0.78f)
-                .clip(BubbleShape)
-                .background(pu.bubble)
-                .copyOnLongPress(text)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            fontSize = 15.sp,
-            lineHeight = 22.5.sp,
-            color = pu.text,
-        )
+        val bubbleWidth = maxWidth * 0.78f
+        SelectionContainer {
+            Text(
+                text,
+                modifier = Modifier
+                    .widthIn(max = bubbleWidth)
+                    .clip(BubbleShape)
+                    .background(pu.bubble)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                fontSize = 15.sp,
+                lineHeight = 22.5.sp,
+                color = pu.text,
+            )
+        }
     }
 }
 
