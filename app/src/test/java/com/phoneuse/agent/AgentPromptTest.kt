@@ -115,6 +115,15 @@ class AgentPromptTest {
         }
     }
 
+    @Test fun developerModeAddsDirectExecutionWithoutRemovingBaseRules() {
+        val normal = AgentPrompt.build(Personalization(), false, false)
+        val developer = AgentPrompt.build(Personalization(), false, false, developerMode = true)
+        assertFalse(AgentPrompt.DEVELOPER_MODE_RULES in normal)
+        assertTrue(AgentPrompt.DEVELOPER_MODE_RULES in developer)
+        assertTrue(AgentPrompt.INSTRUCTIONS in developer)
+        assertTrue("never changes approval requirements" in developer)
+    }
+
     @Test fun answerLengthMapsToVerbosityAndPromptLine() {
         assertEquals("low", AnswerLength.SHORT.verbosity)
         assertEquals("medium", AnswerLength.NORMAL.verbosity)

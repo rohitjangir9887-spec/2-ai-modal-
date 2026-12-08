@@ -6,6 +6,15 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 - In a batch, the step right after a two-finger rotation or swipe checks screen capture again even when the screen looks unchanged, and a two-finger gesture makes one capture check before it starts instead of two.
 
+## [0.0.20]
+
+- Optional Advanced Developer Mode for directly typed interactive requests: direct tool preference, duplicate clarification suppression scoped to the current instruction, and explicit permission/denial handling.
+- Existing approval, Android permission, third-party trust and background policies are unchanged.
+
+## [0.0.19]
+
+- Separate dock minimization from pause and preserve explicit read-only background execution.
+
 ## [0.0.18]
 
 - Explicit read-only background mode with tool allowlist and execution-time enforcement.

@@ -570,10 +570,13 @@ class AgentRunner(
             val personalization = settings.personalization.first()
             // The instructions stay the same from message to message (prompt cache); the matching memories
             // go in a developer message just before this one.
-            // Built from settings only (not from where the message came from): a card run's instructions and
-            // tools match a typed run's, and remember is refused there instead. Toggling memory, web search
-            // or a connector failing still changes them, and costs that message its cache hit.
-            val instructions = AgentPrompt.build(personalization, policy.inject, policy.offerRemember, settings.webSearch.first())
+            // Developer mode is limited to directly typed app runs, not card or routine triggers.
+            // Settings or the source may change the prompt cache key's content.
+            val developerMode = settings.developerMode.first() && source == Source.APP && !suggested
+            val instructions = AgentPrompt.build(
+                personalization, policy.inject, policy.offerRemember, settings.webSearch.first(),
+                developerMode = developerMode,
+            )
             val memoryNote = AgentPrompt.memoryNote(chosen, policy.inject)
             val title = chats.conversations().first().firstOrNull { it.id == id }?.title
             st.runTitle = title
@@ -661,6 +664,7 @@ class AgentRunner(
                     fixedSend = routine?.fixedSend,
                     appContext = context,
                     inlineRisk = settings.riskJudge.first(),
+                    developerMode = developerMode,
                 ).also {
                     // A suggestion's prompt came from screen text, so the run is third-party from its first step;
                     // so is a run with MCP tools, whose descriptions the server wrote (and may change any time).

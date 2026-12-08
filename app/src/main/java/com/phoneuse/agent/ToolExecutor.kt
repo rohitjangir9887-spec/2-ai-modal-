@@ -94,6 +94,8 @@ class ToolExecutor(
     appContext: android.content.Context? = null,
     /** Settings "AI 안전 검사": the acting model's inline risk declaration counts (see [RiskJudge]); false = keywords only. */
     private val inlineRisk: Boolean = false,
+    /** Deduplicate repeated clarification questions for this interactive run only. */
+    developerMode: Boolean = false,
     /** Builds the run's tool modules; tests may add one (see [ToolRegistry] for adding a module for real). */
     registry: (ToolDeps) -> List<ToolModule> = ToolRegistry::modules,
 ) {
@@ -122,6 +124,7 @@ class ToolExecutor(
 
     /** What the user wrote in this run (the message and any instruction sent while it works), normalized. */
     private val userWords = StringBuilder()
+    private var clarificationEpoch = 0
 
     /**
      * Records [text] as the user's own words for this run. Once the run has read third-party text, user_authorized
@@ -129,6 +132,7 @@ class ToolExecutor(
      */
     fun userSaid(text: String) {
         userWords.append(' ').append(norm(text))
+        clarificationEpoch++
     }
 
     /**
@@ -229,6 +233,7 @@ class ToolExecutor(
             userFixedSend = ::userFixedSend, userAskedDelete = ::userAskedDelete,
             userAskedCall = ::userAskedCall, userAskedAlarm = ::userAskedAlarm, userAskedTimer = ::userAskedTimer,
             userGaveContact = ::userGaveContact,
+            clarificationEpoch = if (developerMode) ({ clarificationEpoch }) else null,
         ),
     )
 

@@ -80,4 +80,6 @@ class ToolDeps internal constructor(
     val userAskedTimer: () -> Boolean = { false },
     /** Whether the user's own words this run give this contact's number, name and email (see ToolExecutor.userGaveContact). */
     val userGaveContact: (name: String, number: String, email: String?) -> Boolean = { _, _, _ -> false },
+    /** Only interactive developer mode deduplicates clarification cards, reset on a new user instruction. */
+    val clarificationEpoch: (() -> Int)? = null,
 )

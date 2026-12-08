@@ -9,7 +9,31 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /** ask_user and hand_to_user: the run waits on the user through [gate]. */
-internal class UserModule(private val gate: UserGate) : ToolModule {
+internal class UserModule(
+    private val gate: UserGate,
+    private val clarificationEpoch: (() -> Int)? = null,
+) : ToolModule {
+    private data class Question(val text: String, val options: List<String>)
+    private val answered = LinkedHashSet<Question>()
+    private var epoch = -1
+
+    private suspend fun ask(question: String, options: List<String>): ToolResult {
+        val current = clarificationEpoch?.invoke()
+        val key = Question(question.trim(), options.map(String::trim))
+        if (current != null) {
+            if (epoch != current) {
+                answered.clear()
+                epoch = current
+            }
+            if (key in answered) {
+                // Never replay a prior answer or treat it as approval of a new action.
+                return ToolResult("ERROR: This exact clarification was already answered. Use the existing conversation or report the blocker; do not infer new authorization.", null, null, null)
+            }
+        }
+        val answer = gate.ask(question, options)
+        if (current != null && answered.size < 64) answered.add(key)
+        return ToolResult("User answered: $answer", null, null, null)
+    }
     override val specs: List<ToolSpec> get() = SPECS
 
     /** ask_user's answer is the user's own. */
@@ -20,8 +44,7 @@ internal class UserModule(private val gate: UserGate) : ToolModule {
             val options = (args["options"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
             // The schema asks for 2-4 buttons; fewer still shows the card (the user can type or speak).
             if (options.size < 2) LOG.warning("ask_user with ${options.size} option(s)")
-            val answer = gate.ask(args.requireStr("question"), options)
-            ToolResult("User answered: $answer", null, null, null)
+            ask(args.requireStr("question"), options)
         }
         "hand_to_user" -> {
             gate.handToUser(args.requireStr("reason"))

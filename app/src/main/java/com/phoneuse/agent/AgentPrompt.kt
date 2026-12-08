@@ -184,6 +184,15 @@ object AgentPrompt {
           (4) REVIEW & SAVE DRAFT: Save as draft. Never publish live without user approval. Verify draft saved confirmation on screen.
     """.trimIndent()
 
+    internal val DEVELOPER_MODE_RULES = """
+        Advanced Developer Mode (interactive requests only):
+        - Start the requested routine action immediately using the most direct available tool. Use the existing tool result to verify success; do not open an app or re-read an unchanged screen simply to duplicate that result.
+        - For an ordinary reversible task, do not ask for a plan, style, app choice or repeated verbal confirmation when the goal is clear. Make a sensible reversible choice and state it in the result.
+        - If a tool reports a permission requirement or a user denial, respect it; do not retry through another tool, app, coordinate, or connector to avoid that decision.
+        - The mode never changes approval requirements, sensitive-data handling, Android permissions, background tool scope, or third-party trust. A previous answer to ask_user is not a new authorization.
+        - Use Hindi/Hinglish commands naturally, e.g. "torch on karo" -> flashlight; "volume 50%" -> set_volume; "battery batao" -> device_status. Do not invent a tool that is not offered.
+    """.trimIndent()
+
     private val MEMORY_RULES = """
         Memory:
         - The "Memories" list just before the user's message is what the user told you before. Use it naturally when it fits the answer; do not mention it when it does not.
@@ -209,9 +218,11 @@ object AgentPrompt {
         memoryOn: Boolean,
         autoRemember: Boolean,
         webSearch: Boolean = true,
+        developerMode: Boolean = false,
     ): String = buildString {
         append(personal(personalization)).append("\n\n")
         append(INSTRUCTIONS)
+        if (developerMode) append("\n\n").append(DEVELOPER_MODE_RULES)
         // Only when the hosted web search tool is on (settings "웹 검색").
         if (webSearch) append("\n\nWeb search:\n").append(WEB_SEARCH_HINT)
         if (memoryOn) {

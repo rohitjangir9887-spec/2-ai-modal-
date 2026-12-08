@@ -168,6 +168,9 @@ class SettingsStore internal constructor(
      */
     val confirmSend: Flow<Boolean> = store.data.map { it[CONFIRM_SEND] ?: true }
 
+    /** Opt-in direct execution for interactive tasks; does not change approval or Android permissions. */
+    val developerMode: Flow<Boolean> = store.data.map { it[DEVELOPER_MODE] ?: false }
+
     /**
      * Settings "AI 안전 검사": the acting model's own declaration of what a tap or typing will do counts on top of the
      * keyword checks (see agent/RiskJudge.kt); read at run start; on by default. Off = keywords only.
@@ -394,6 +397,10 @@ class SettingsStore internal constructor(
         store.edit { it[RETENTION] = v }
     }
 
+    suspend fun setDeveloperMode(v: Boolean) {
+        store.edit { it[DEVELOPER_MODE] = v }
+    }
+
     suspend fun setConfirmSend(v: Boolean) {
         store.edit { it[CONFIRM_SEND] = v }
     }
@@ -588,6 +595,7 @@ class SettingsStore internal constructor(
 
         private val RETENTION = intPreferencesKey("retention_days")
         private val CONFIRM_SEND = booleanPreferencesKey("confirm_send")
+        private val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
         private val RISK_JUDGE = booleanPreferencesKey("risk_judge")
         private val UNDERSTAND_NOTIFICATIONS = booleanPreferencesKey("understand_notifications")
         private val UNDERSTAND_NOTICE = booleanPreferencesKey("understand_notice_shown")

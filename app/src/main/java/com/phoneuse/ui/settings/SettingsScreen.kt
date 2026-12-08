@@ -196,6 +196,7 @@ fun SettingsScreen(
     val modelAuto by settings.modelAuto.collectAsState(true)
     val retention by settings.retentionDays.collectAsState(0)
     val confirmSend by settings.confirmSend.collectAsState(true)
+    val developerMode by settings.developerMode.collectAsState(false)
     val riskJudge by settings.riskJudge.collectAsState(true)
     val understand by settings.understandNotifications.collectAsState(true)
     val assistAction by settings.assistAction.collectAsState(AssistAction.SUGGEST)
@@ -336,6 +337,11 @@ fun SettingsScreen(
                     tr("The AI judges from the screen whether a step pays, sends or deletes, and asks you then. Off: keyword checks only", "AI가 조작하면서 화면을 보고 결제·전송·삭제인지 직접 판단해 그때 확인을 받아요. 끄면 키워드 검사만 해요"),
                     riskJudge,
                 ) { v -> scope.launch { settings.setRiskJudge(v) } }
+                SwitchRow(
+                    tr("Advanced Developer Mode", "고급 개발자 모드"),
+                    tr("Direct tools first, fewer repeated questions, and verified results. Required approvals and phone permissions stay on.", "직접 도구 우선, 중복 질문 감소, 결과 확인. 필요한 승인과 폰 권한은 유지돼요."),
+                    developerMode,
+                ) { v -> scope.launch { settings.setDeveloperMode(v) } }
                 ValueRow(tr("Press and hold side button", "측면 버튼 길게 누르기"), label(ASSIST_LABELS, assistAction), onClick = { choice = Choice.ASSIST })
                 ValueRow(tr("Control speed", "조작 속도"), label(SPEED_LABELS, speed), onClick = { choice = Choice.SPEED })
             }

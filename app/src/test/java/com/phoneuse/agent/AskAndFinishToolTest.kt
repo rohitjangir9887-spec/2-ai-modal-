@@ -29,6 +29,34 @@ class AskAndFinishToolTest {
         assertEquals(listOf("언제요?" to listOf("내일"), "이름?" to emptyList<String>()), gate.asks)
     }
 
+    @Test fun developerModeSuppressesDuplicateClarificationButNotNewInstructions() = runTest {
+        val developerGate = FakeUserGate().apply { askResult = "Tomorrow" }
+        val developer = ToolExecutor(
+            FakeDeviceController(listOf(ScreenSnapshot("com.app", 1080, 2400, emptyList()))),
+            developerGate,
+            developerMode = true,
+        )
+        val question = call("ask_user", """{"question":"When?","options":["Today","Tomorrow"]}""")
+        developer.userSaid("Create a reminder")
+        assertEquals("User answered: Tomorrow", developer.execute(question, null).output)
+        val repeated = developer.execute(question, null).output
+        assertTrue(repeated.startsWith("ERROR:"))
+        assertFalse(repeated.startsWith("User answered:"))
+        assertEquals(1, developerGate.asks.size)
+        developer.userSaid("Actually change the date")
+        assertEquals("User answered: Tomorrow", developer.execute(question, null).output)
+        assertEquals(2, developerGate.asks.size)
+        developer.execute(call("hand_to_user", """{"reason":"Sign in"}"""), null)
+        assertEquals(listOf("Sign in"), developerGate.handoffs)
+    }
+
+    @Test fun normalModeDoesNotDeduplicateClarifications() = runTest {
+        gate.askResult = "Today"
+        val question = call("ask_user", """{"question":"When?","options":["Today","Tomorrow"]}""")
+        repeat(2) { assertEquals("User answered: Today", ex.execute(question, null).output) }
+        assertEquals(2, gate.asks.size)
+    }
+
     @Test fun askSchemaWantsTwoToFourOptions() {
         val specs = ex.specs
         val ask = specs.first { it.name == "ask_user" }

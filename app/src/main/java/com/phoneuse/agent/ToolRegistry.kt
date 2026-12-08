@@ -15,7 +15,7 @@ internal object ToolRegistry {
         return listOfNotNull(
             d.screen,
             FileModule(d.files, d.confirming),
-            UserModule(d.gate),
+            UserModule(d.gate, d.clarificationEpoch),
             MemoryModule(d.memory, d.gate) { d.historyTainted || d.runTainted() },
             phone,
             RoutineModule(d.routines),
