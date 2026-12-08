@@ -28,7 +28,7 @@ internal object BackgroundMode {
         "battery_status", "device_clock", "find_contact", "calendar_list", "next_alarm",
         "get_location", "geocode", "recall", "search_conversations", "notifications_recent",
         "sms_search", "recent_calls", "photos_find", "update_plan", "show_card", "finish", "ask_user"
-    ) + LocalUtilityModule.NAMES
+    ) + LocalUtilityModule.NAMES + PublicResearchModule.NAMES
 
     fun permits(name: String): Boolean = name in allowed
 }

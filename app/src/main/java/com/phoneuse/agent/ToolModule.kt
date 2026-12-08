@@ -82,4 +82,5 @@ class ToolDeps internal constructor(
     val userGaveContact: (name: String, number: String, email: String?) -> Boolean = { _, _, _ -> false },
     /** Only interactive developer mode deduplicates clarification cards, reset on a new user instruction. */
     val clarificationEpoch: (() -> Int)? = null,
+    val userPublicQuery: (String) -> Boolean = { false },
 )

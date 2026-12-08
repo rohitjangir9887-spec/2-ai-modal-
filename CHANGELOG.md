@@ -6,6 +6,13 @@ All notable changes to OpenPhoneUse are listed here, newest first. The format fo
 
 - In a batch, the step right after a two-finger rotation or swipe checks screen capture again even when the screen looks unchanged, and a two-finger gesture makes one capture check before it starts instead of two.
 
+## [0.0.22]
+
+- Dedicated labeled Minimize / Expand controls on the live dock; controls wrap on narrow screens and Pause compacts the dock for manual phone use. Urgent confirmations remain visible.
+- Search/filter the model picker by full ID or display name, with longer names wrapping and NVIDIA catalog updates reflected without repeated API requests.
+- Three bounded, credential-free public research tools: English/Hindi Wikipedia, Wikimedia Commons image-page search and GitHub public repository search. All three can run in explicit no-screen background mode. Derived queries require approval before sending.
+- Regression tests for source sanitization, search scope, denial, and background eligibility.
+
 ## [0.0.21]
 
 - Nine offline, permission-free productivity utilities with bounded input and no code execution: arithmetic, unit conversion, calendar arithmetic, timezone conversion, text counts, JSON validation, SHA-256, line deduplication, and numeric statistics.

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -212,6 +213,16 @@ fun DockContent(
         imeWasVisible = imeVisible
     }
 
+    fun setMinimized(value: Boolean) {
+        panelState = panelState.copy(minimized = value)
+        if (value) {
+            focusManager.clearFocus()
+            keyboard?.hide()
+            onInputFocus(false)
+        }
+        onMinimizedChange(value)
+    }
+
     // Text typed while a question card is open answers that card (with its id); otherwise it steers or queues.
     fun send() {
         if (draft.text.isBlank()) return
@@ -272,18 +283,13 @@ fun DockContent(
                 StatusHeader(
                     state = state,
                     panelState = panelState,
-                    onToggleMinimized = {
-                        panelState = panelState.toggleMinimized()
-                        if (panelState.minimized) {
-                            focusManager.clearFocus()
-                            keyboard?.hide()
-                            onInputFocus(false)
-                        }
-                        onMinimizedChange(panelState.minimized)
-                    },
+                    onToggleMinimized = { setMinimized(!panelState.minimized) },
                     onToggleLogsVisible = { panelState = panelState.toggleLogsVisible() },
                     onToggleLogsExpanded = { panelState = panelState.toggleLogsExpanded() },
-                    onPauseToggle = onPauseToggle,
+                    onPauseToggle = {
+                        if (!state.paused) setMinimized(true)
+                        onPauseToggle()
+                    },
                     onStop = onStop,
                 )
                 if (!effectiveMinimized) {
@@ -297,10 +303,10 @@ fun DockContent(
                     tr("Add instruction…", "지시 추가…")
                 }
                 input(placeholder, false)
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(PuIcons.Lock, null, tint = c.textSub, modifier = Modifier.size(12.dp))
@@ -341,6 +347,7 @@ fun DockContent(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun StatusHeader(
     state: AgentUiState,
     panelState: OverlayPanelState,
@@ -368,21 +375,31 @@ private fun StatusHeader(
                     AgentPhase.IDLE -> tr("Wrapping up", "정리 중")
                 },
                 Modifier.weight(1f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = c.text,
             )
             Text(
-                if (minimized) "+" else "−",
+                if (minimized) tr("Expand +", "펼치기 +") else tr("Minimize −", "접기 −"),
                 Modifier
                     .testTag("overlay_minimize_toggle")
                     .semantics { contentDescription = if (minimized) tr("Expand task panel", "작업 패널 펼치기") else tr("Minimize task panel", "작업 패널 접기") }
                     .clip(RoundedCornerShape(10.dp))
+                    .background(c.sunken)
                     .clickable(role = Role.Button, onClick = onToggleMinimized)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                fontSize = 18.sp, color = c.textSub,
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                fontSize = 13.sp, color = c.text2, fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.width(3.dp))
+        }
+        // Keep the primary controls in their own wrapping row: even large font scales
+        // and long translated status messages cannot push minimize/stop off the screen.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             if (!minimized && state.allLines.isNotEmpty()) {
                 Text(
                     if (logsHidden) tr("Logs", "로그") else tr("Hide", "숨기기"),
@@ -422,7 +439,7 @@ private fun StatusHeader(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (state.paused) tr("Resume", "재개") else tr("Pause", "일시중지"),
+                        if (state.paused) tr("Resume", "재개") else tr("Pause · Use phone", "일시중지 · 폰 사용"),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (state.paused) c.accentText else c.text2,
@@ -445,7 +462,7 @@ private fun StatusHeader(
                 Text(tr("Stop", "중단"), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = c.danger)
             }
         }
-        if (state.activeRole.isNotBlank() || state.queuedCount > 0) {
+        if (!minimized && (state.activeRole.isNotBlank() || state.queuedCount > 0)) {
             Row(
                 Modifier.padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

@@ -234,6 +234,14 @@ class ToolExecutor(
             userAskedCall = ::userAskedCall, userAskedAlarm = ::userAskedAlarm, userAskedTimer = ::userAskedTimer,
             userGaveContact = ::userGaveContact,
             clarificationEpoch = if (developerMode) ({ clarificationEpoch }) else null,
+            userPublicQuery = { query ->
+                // Only direct user-written search requests may skip a send confirmation.
+                val words = userWords.toString()
+                trustUserAuthorized && !helperCall && fixedSend == null &&
+                    !historyTainted && !runThirdParty &&
+                    listOf("search", "find", "look up", "ढूंढ", "खोज", "dhund", "dhoond").any { it in words } &&
+                    norm(query).isNotBlank() && norm(query) in words
+            },
         ),
     )
 

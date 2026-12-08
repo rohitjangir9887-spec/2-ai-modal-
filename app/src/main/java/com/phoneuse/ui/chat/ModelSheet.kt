@@ -45,6 +45,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phoneuse.app.MODEL_PRESETS
@@ -127,6 +128,7 @@ fun ModelSettingsContent(
     val c = pu
     val context = LocalContext.current
     val known = (choices.presets + choices.listed).distinct()
+    var query by remember { mutableStateOf("") }
     var custom by remember { mutableStateOf(false) }
     var customText by remember { mutableStateOf(if (model in known) "" else model) }
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -173,12 +175,32 @@ fun ModelSettingsContent(
         }
         // A blank model (an OpenAI-compatible server before one is picked) is no row of its own.
         val options = if (model in known || model.isBlank()) known else known + model
-        for (id in options) {
+        if (options.size > 5) {
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, c.inputBorder, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                if (query.isBlank()) Text(tr("Search models by name or ID", "모델 이름 또는 ID 검색"), fontSize = 14.sp, color = c.textSub)
+                BasicTextField(
+                    query, { query = it.take(200) }, singleLine = true,
+                    textStyle = TextStyle(fontSize = 14.sp, color = c.text),
+                    cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        val filtered = options.filter { query.isBlank() || it.contains(query.trim(), ignoreCase = true) ||
+            modelDisplayName(it).contains(query.trim(), ignoreCase = true) }
+        if (filtered.isEmpty() && query.isNotBlank()) {
+            Text(tr("No matching model. You can enter its ID manually.", "일치하는 모델이 없어요. ID를 직접 입력할 수 있어요."),
+                Modifier.padding(8.dp), fontSize = 13.sp, color = c.textSub)
+        }
+        for (id in filtered) {
             val on = id == model && !(onAuto != null && auto)
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (on) c.accentSoft else Color.Transparent)
                     .selectable(selected = on, role = Role.RadioButton) { onModel(id); custom = false }
@@ -193,7 +215,8 @@ fun ModelSettingsContent(
                     fontSize = 15.sp,
                     fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
                     color = c.text,
-                    maxLines = 1,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (onAuto == null && id == choices.defaultModel) {
                     Text(

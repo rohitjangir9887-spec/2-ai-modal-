@@ -433,7 +433,7 @@ private fun AppRoot(
     val effort by settings.reasoningEffort.collectAsState(ReasoningEffort.MEDIUM)
     val authMode by settings.authMode.collectAsState(null)
     // The chosen provider's presets and, with its key, the models its own endpoint lists.
-    val modelChoices by produceState(ModelChoices(), authMode, accountVersion) {
+    val fetchedModelChoices by produceState(ModelChoices(), authMode, accountVersion) {
         val mode = authMode ?: return@produceState
         val base = ModelChoices(
             presets = ModelProviders.presets(mode), defaultModel = ModelProviders.defaultModel(mode),
@@ -476,6 +476,12 @@ private fun AppRoot(
         } catch (e: Exception) {
             shown.copy(listError = tr("Couldn't load the model list: ", "모델 목록을 불러오지 못했어요: ") + (e.message ?: e.javaClass.simpleName).take(120))
         }
+    }
+    val nvidiaCatalogVersion by com.phoneuse.app.NvidiaOrchestrator.registry.catalogVersion.collectAsState()
+    val modelChoices = remember(fetchedModelChoices, authMode, nvidiaCatalogVersion) {
+        if (authMode == com.phoneuse.app.AuthMode.NVIDIA) fetchedModelChoices.copy(
+            listed = (fetchedModelChoices.listed + com.phoneuse.app.NvidiaOrchestrator.registry.discoveredModels).distinct(),
+        ) else fetchedModelChoices
     }
     val webSearch by settings.webSearch.collectAsState(true)
     val memoryOn by settings.memoryEnabled.collectAsState(true)
